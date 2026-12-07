@@ -6033,7 +6033,7 @@ const handleStoryUpload = async () => {
 
       case 'everyone-stories': {
           return (
-            <div className="everyone-stories-container" style={{ padding: '0 15px 100px', width: '100%', maxWidth: '1100px', boxSizing: 'border-box', margin: '0 auto' }}>
+            <div className="everyone-stories-container" style={{ padding: '0 15px 100px', width: '100%', maxWidth: '600px', boxSizing: 'border-box', margin: '0 auto' }}>
               <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--panel-bg)', padding: '15px 0 12px 0', margin: '0 -15px 18px -15px', borderBottom: '1px solid var(--border-color)', textAlign: 'center' }}>
                 <h2 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--text-primary)', fontWeight: 700 }}>Global Stories</h2>
                 {everyoneStories.length > 0 && (
@@ -6064,10 +6064,8 @@ const handleStoryUpload = async () => {
                 <>
                   <div style={{ 
                     display: 'grid', 
-                    gridTemplateColumns: 'repeat(2, minmax(0, ifr))', 
-                    gap: '12px',
-                    width: '100%',
-                    boxSizing: 'border-box'
+                    gridTemplateColumns: 'repeat(2, 1fr)', 
+                    gap: '15px'
                   }}>
                     {everyoneStories.map((group, groupIdx) => {
                       const story = group.stories[0];
