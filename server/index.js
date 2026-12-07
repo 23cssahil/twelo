@@ -1335,57 +1335,81 @@ app.get('/api/users/search', authenticateToken, async (req, res) => {
     const query = req.query.q;
     const cursor = req.query.cursor;
     const limit = parseInt(req.query.limit) || 20;
+    const currentUserId = new mongoose.Types.ObjectId(req.user.userId);
 
-    const filter = {};
-
-    // Never surface the searcher's own account in search/discover results.
-    filter._id = { $ne: new mongoose.Types.ObjectId(req.user.userId) };
-
-    if (query) {
-      // People often paste/type "@username" - strip leading @ so it still matches.
+    // 1. FAST ATLAS SEARCH (Jab user kuch type kare)
+    if (query && String(query).trim() !== '') {
       const cleanedQuery = String(query).trim().replace(/^@+/, '');
-      const escapedQuery = cleanedQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regexQuery = new RegExp('^' + escapedQuery, 'i');
-      filter.$or = [
-        { username: regexQuery },
-        { uniqueId: regexQuery }
-      ];
-    } else {
-      // No query -> "Discover people" feed. Don't expose brand-new accounts (or
-      // guests) to everyone just because they registered. Newly created IDs were
-      // leaking here because the list was sorted newest-first with no filter. Only
-      // surface established, non-guest accounts; a new/guest account shows up ONLY
-      // when someone searches its exact username or ID.
-      const discoverCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      filter.isGuest = { $ne: true };
-      filter.createdAt = { $lt: discoverCutoff };
+
+      if (!cleanedQuery) {
+        return res.json({ users: [], nextCursor: null });
+      }
+
+      const users = await User.aggregate([
+        {
+          $search: {
+            index: 'default',
+            compound: {
+              should: [
+                {
+                  autocomplete: {
+                    query: cleanedQuery,
+                    path: 'username',
+                    fuzzy: { maxEdits: 1 }
+                  }
+                },
+                {
+                  autocomplete: {
+                    query: cleanedQuery,
+                    path: 'name',
+                    fuzzy: { maxEdits: 1 }
+                  }
+                }
+              ],
+              minimumShouldMatch: 1
+            }
+          }
+        },
+        {
+          $match: {
+            _id: { $ne: currentUserId },
+            isBlocked: { $ne: true }
+          }
+        },
+        {
+          $limit: limit
+        },
+        {
+          $project: {
+            _id: 1,
+            username: 1,
+            uniqueId: 1,
+            avatarUrl: 1,
+            friendRequests: 1,
+            followers: 1
+          }
+        }
+      ]);
+
+      return res.json({ users, nextCursor: null });
     }
 
-    if (cursor) {
-      // Keep the cursor condition separate from the self-exclusion above.
-      filter._id = { $lt: cursor, $ne: new mongoose.Types.ObjectId(req.user.userId) };
-    }
+    // 2. DISCOVER PEOPLE FEED (Jab search box khali ho)
+    const discoverCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const filter = {
+      _id: cursor
+        ? { $lt: new mongoose.Types.ObjectId(cursor), $ne: currentUserId }
+        : { $ne: currentUserId },
+      isGuest: { $ne: true },
+      createdAt: { $lt: discoverCutoff }
+    };
 
-    let users = await User.find(filter)
+    const users = await User.find(filter)
       .sort({ _id: -1 })
       .limit(limit + 1)
-      .select('username uniqueId avatarUrl friendRequests followers');
+      .select('username uniqueId avatarUrl friendRequests followers')
+      .lean();
 
-    // No prefix hits -> retry as a contains match (e.g. "gel77" finds angel7753),
-    // but only on the first page so cursor pagination stays consistent.
-    const cleanedQuery = String(query || '').trim().replace(/^@+/, '');
-    if (cleanedQuery && users.length === 0 && !cursor) {
-      const escapedQuery = cleanedQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const containsQuery = new RegExp(escapedQuery, 'i');
-      users = await User.find({
-        ...filter,
-        $or: [{ username: containsQuery }, { uniqueId: containsQuery }]
-      })
-        .sort({ _id: -1 })
-        .limit(limit + 1)
-        .select('username uniqueId avatarUrl friendRequests followers');
-    }
-      
     const hasMore = users.length > limit;
     if (hasMore) users.pop();
 
@@ -1393,10 +1417,10 @@ app.get('/api/users/search', authenticateToken, async (req, res) => {
 
     res.json({ users, nextCursor });
   } catch (error) {
+    console.error('Search error:', error);
     res.status(500).json({ message: 'Search error' });
   }
 });
-
 // Search History
 app.post('/api/users/search-history/:id', authenticateToken, async (req, res) => {
   try {
