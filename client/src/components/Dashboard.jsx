@@ -8340,7 +8340,7 @@ const handleStoryUpload = async () => {
             </div>
             
             <div style={{ padding: '20px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 220px))', gap: '15px', justifyContent: 'start', width: '100%', boxSizing: 'border-box' }}>
                 {groupStoriesByDay(userGlobalStories).map((group, index, allGroups) => {
                   const firstStory = group.stories[0];
                   return (
