@@ -6067,7 +6067,7 @@ const handleStoryUpload = async () => {
                     gridTemplateColumns: 'repeat(2, 1fr)', 
                     gap: '15px'
                   }}>
-                    {everyoneStories.slice(0, 9).map((group, groupIdx) => {
+                    {everyoneStories.map((group, groupIdx) => {
                       const story = group.stories[0];
                       if (!story) return null;
                       if (!story.user || typeof story.user === 'string') {
