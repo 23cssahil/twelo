@@ -2245,30 +2245,25 @@ input, button, textarea {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
-
 /* TWELO_3X3_GLOBAL_STORIES_START */
 .everyone-stories-container [class*="grid"],
-.everyone-stories-container .everyone-stories-grid {
+.everyone-stories-container .everyone-stories-grid,
+.everyone-stories-container > div:last-of-type {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 2px !important;
   width: 100% !important;
 }
+
 .everyone-stories-container [class*="grid"] > div,
-.everyone-stories-container .everyone-stories-grid > div {
+.everyone-stories-container .everyone-stories-grid > div,
+.everyone-stories-container > div:last-of-type > div {
   aspect-ratio: 1 / 1 !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
-  border-radius: 0 !important;
   padding-bottom: 0 !important;
-}
-.everyone-stories-container [class*="grid"] img,
-.everyone-stories-container [class*="grid"] video,
-.everyone-stories-container .everyone-stories-grid img,
-.everyone-stories-container .everyone-stories-grid video {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  display: block !important;
+  min-width: 0 !important;
+  border-radius: 4px !important;
+  overflow: hidden !important;
+  box-shadow: none !important;
+  filter: none !important;
 }
 /* TWELO_3X3_GLOBAL_STORIES_END */

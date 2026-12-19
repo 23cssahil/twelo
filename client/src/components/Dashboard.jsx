@@ -6044,8 +6044,8 @@ const handleStoryUpload = async () => {
               </div>
               {everyoneStories.length === 0 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '2px' }}>
-                    {[...Array(6)].map((_, i) => (
-                      <div key={i} style={{ position: 'relative', aspectRatio: '1 / 1', borderRadius: '16px', overflow: 'hidden', background: 'rgba(128,128,128,0.15)', animation: 'pulse 1.5s infinite ease-in-out' }}>
+                    {[...Array(9)].map((_, i) => (
+                      <div key={i} style={{ position: 'relative', aspectRatio: '1 / 1', borderRadius: '4px', overflow: 'hidden', background: 'rgba(128,128,128,0.15)', animation: 'pulse 1.5s infinite ease-in-out' }}>
                         <div style={{ position: 'absolute', top: '8px', left: '8px', right: '8px', display: 'flex', alignItems: 'center', gap: '8px', zIndex: 5, padding: '6px 8px', borderRadius: '10px' }}>
                           <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(128,128,128,0.3)', flexShrink: 0 }} />
                           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: '6px' }}>
@@ -6079,7 +6079,7 @@ const handleStoryUpload = async () => {
                         style={{ 
                           position: 'relative', 
                           paddingBottom: '150%', 
-                          borderRadius: '16px', 
+                          borderRadius: '4px', 
                           overflow: 'hidden',
                           cursor: 'pointer',
                           background: 'var(--panel-hover, #111)',
@@ -6169,7 +6169,7 @@ const handleStoryUpload = async () => {
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     width: '90%', maxWidth: '560px',
-                    background: 'rgba(20,20,20,0.95)', borderRadius: '15px', padding: '20px 15px 15px',
+                    background: 'rgba(20,20,20,0.95)', borderRadius: '4px', padding: '20px 15px 15px',
                     border: '1px solid #444', display: 'flex', flexDirection: 'column',
                     boxShadow: '0 10px 30px rgba(0,0,0,0.8)',
                     position: 'relative'
@@ -7251,7 +7251,7 @@ const handleStoryUpload = async () => {
                     minHeight: '30vh',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                     padding: '32px 20px', textAlign: 'center',
-                    border: '1px dashed rgba(128,128,128,0.45)', borderRadius: '16px',
+                    border: '1px dashed rgba(128,128,128,0.45)', borderRadius: '4px',
                     background: 'rgba(128,128,128,0.06)'
                   }}>
                     <div style={{
@@ -7681,7 +7681,7 @@ const handleStoryUpload = async () => {
                               
                               {msg.messageType === 'system' ? (
                                 <div style={{ width: '100%', textAlign: 'center', margin: '15px 0' }}>
-                                  <span style={{ background: 'rgba(0,0,0,0.5)', padding: '6px 14px', borderRadius: '16px', fontSize: '0.8rem', color: '#fff', backdropFilter: 'blur(5px)' }}>
+                                  <span style={{ background: 'rgba(0,0,0,0.5)', padding: '6px 14px', borderRadius: '4px', fontSize: '0.8rem', color: '#fff', backdropFilter: 'blur(5px)' }}>
                                     {String(msg.sender) === String(user.id || user._id) && msg.message.startsWith(user.username) 
                                       ? msg.message.replace(user.username, 'You') 
                                       : msg.message}
@@ -8288,7 +8288,7 @@ const handleStoryUpload = async () => {
                     minHeight: '30vh',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                     padding: '32px 20px', textAlign: 'center',
-                    border: '1px dashed rgba(128,128,128,0.45)', borderRadius: '16px',
+                    border: '1px dashed rgba(128,128,128,0.45)', borderRadius: '4px',
                     background: 'rgba(128,128,128,0.06)'
                   }}>
                     <div style={{
@@ -9745,7 +9745,7 @@ const handleStoryUpload = async () => {
       {/* Native push permission soft-prompt (Android app only) */}
       {showPushNag && (
         <div className="modal-overlay" style={{ zIndex: 10001, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="modal-content" style={{ padding: '26px 22px', maxWidth: '340px', width: '90%', textAlign: 'center', background: 'linear-gradient(145deg, #1e1e1e, #111)', border: '1px solid #333', borderRadius: '16px', boxShadow: '0 12px 34px rgba(0,0,0,0.6)' }}>
+          <div className="modal-content" style={{ padding: '26px 22px', maxWidth: '340px', width: '90%', textAlign: 'center', background: 'linear-gradient(145deg, #1e1e1e, #111)', border: '1px solid #333', borderRadius: '4px', boxShadow: '0 12px 34px rgba(0,0,0,0.6)' }}>
             <div style={{ width: 64, height: 64, margin: '0 auto 16px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '30px', background: 'linear-gradient(135deg, #833ab4, #fd1d1d 50%, #fcb045)' }}>🔔</div>
             <h2 style={{ fontSize: '1.25rem', marginBottom: '8px', color: '#fff', fontWeight: 'bold' }}>Never miss a message</h2>
             <p style={{ color: '#a8a8a8', fontSize: '0.95rem', lineHeight: '1.5', marginBottom: '22px' }}>
@@ -9769,7 +9769,7 @@ const handleStoryUpload = async () => {
       )}
       {showLogoutConfirm && (
         <div className="settings-drawer-overlay" style={{ zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="settings-drawer" style={{ height: 'auto', maxHeight: '50%', borderRadius: '15px', width: '90%', maxWidth: '350px', padding: '24px', textAlign: 'center' }}>
+          <div className="settings-drawer" style={{ height: 'auto', maxHeight: '50%', borderRadius: '4px', width: '90%', maxWidth: '350px', padding: '24px', textAlign: 'center' }}>
             <h2 style={{ fontSize: '1.4rem', marginBottom: '10px', color: 'var(--text-primary)' }}>Log Out</h2>
             <p style={{ color: '#a8a8a8', fontSize: '0.95rem', marginBottom: '24px' }}>
               Are you sure you want to log out of your account?
@@ -9812,7 +9812,7 @@ const handleStoryUpload = async () => {
               </p>
             )}
             {globeStatus.enableAt && (
-              <div style={{ background: 'rgba(239, 68, 68, 0.05)', padding: '20px', borderRadius: '16px', border: '1px solid rgba(239, 68, 68, 0.2)', marginBottom: '25px' }}>
+              <div style={{ background: 'rgba(239, 68, 68, 0.05)', padding: '20px', borderRadius: '4px', border: '1px solid rgba(239, 68, 68, 0.2)', marginBottom: '25px' }}>
                 <p style={{ color: '#ef4444', fontWeight: 'bold', marginBottom: '8px', fontSize: '0.85rem', letterSpacing: '1px' }}>OPENS IN</p>
                 <div style={{ fontSize: '2.8rem', fontWeight: '900', color: '#fff', letterSpacing: '3px', fontFamily: 'monospace' }}>
                    {globeOfflineTimerDisplay}
@@ -9928,7 +9928,7 @@ const handleStoryUpload = async () => {
           <div 
             onClick={e => e.stopPropagation()} 
             style={{ 
-              background: '#18181b', border: '1px solid #27272a', borderRadius: '16px', 
+              background: '#18181b', border: '1px solid #27272a', borderRadius: '4px', 
               padding: '20px', width: '260px', boxShadow: '0 10px 25px rgba(0,0,0,0.8)',
               animation: 'scaleIn 0.2s ease', textAlign: 'center'
             }}
@@ -9976,7 +9976,7 @@ const handleStoryUpload = async () => {
           <div 
             onClick={e => e.stopPropagation()} 
             style={{ 
-              background: '#18181b', border: '1px solid #27272a', borderRadius: '16px', 
+              background: '#18181b', border: '1px solid #27272a', borderRadius: '4px', 
               padding: '20px', width: '260px', boxShadow: '0 10px 25px rgba(0,0,0,0.8)',
               animation: 'scaleIn 0.2s ease', textAlign: 'center'
             }}
@@ -10137,7 +10137,7 @@ const handleStoryUpload = async () => {
                     }
                   }}
                   style={{ 
-                    aspectRatio: '1', borderRadius: '15px', overflow: 'hidden', cursor: 'pointer',
+                    aspectRatio: '1', borderRadius: '4px', overflow: 'hidden', cursor: 'pointer',
                     boxShadow: '0 4px 15px rgba(0,0,0,0.3)', border: '2px solid transparent',
                     transition: 'transform 0.2s, border-color 0.2s'
                   }}
@@ -10311,7 +10311,7 @@ const handleStoryUpload = async () => {
       
       {avatarCropperOpen && (
         <div className="modal-overlay" style={{ zIndex: 13000 }}>
-          <div className="story-camera-container" style={{ background: '#111', padding: '20px', borderRadius: '15px', maxWidth: '400px', width: '90%' }}>
+          <div className="story-camera-container" style={{ background: '#111', padding: '20px', borderRadius: '4px', maxWidth: '400px', width: '90%' }}>
             <h3 style={{ color: '#fff', marginBottom: '15px' }}>Crop Avatar</h3>
             <ReactCrop
               crop={avatarCrop}
