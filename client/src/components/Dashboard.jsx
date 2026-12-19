@@ -6044,7 +6044,7 @@ const handleStoryUpload = async () => {
               </div>
               {everyoneStories.length === 0 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '2px' }}>
-                    {[...Array(12)].map((_, i) => (
+                    {[...Array(9)].map((_, i) => (
                       <div key={i} style={{ position: 'relative', aspectRatio: '1 / 1', borderRadius: '4px', overflow: 'hidden', background: 'rgba(128,128,128,0.15)', animation: 'pulse 1.5s infinite ease-in-out' }}>
                         <div style={{ position: 'absolute', top: '8px', left: '8px', right: '8px', display: 'flex', alignItems: 'center', gap: '8px', zIndex: 5, padding: '6px 8px', borderRadius: '10px' }}>
                           <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(128,128,128,0.3)', flexShrink: 0 }} />
@@ -6067,7 +6067,7 @@ const handleStoryUpload = async () => {
                     gridTemplateColumns: 'repeat(2, 1fr)', 
                     gap: '15px'
                   }}>
-                    {everyoneStories.map((group, groupIdx) => {
+                    {everyoneStories.slice(0, 9).map((group, groupIdx) => {
                       const story = group.stories[0];
                       if (!story) return null;
                       if (!story.user || typeof story.user === 'string') {

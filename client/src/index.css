@@ -2250,7 +2250,8 @@ input, button, textarea {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding-bottom: 76px;
+  padding-bottom: 84px;
+  box-sizing: border-box;
 }
 
 .everyone-stories-container [class*="grid"],
@@ -2273,11 +2274,5 @@ input, button, textarea {
   position: relative !important;
   box-shadow: none !important;
   filter: none !important;
-}
-
-@media (min-width: 768px) {
-  .everyone-stories-container {
-    gap: 4px;
-  }
 }
 /* TWELO_3X3_GLOBAL_STORIES_END */
