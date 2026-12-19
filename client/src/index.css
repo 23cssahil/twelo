@@ -2250,7 +2250,7 @@ input, button, textarea {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding-bottom: 84px;
+  padding-bottom: 68px;
   box-sizing: border-box;
 }
 
@@ -2259,6 +2259,7 @@ input, button, textarea {
 .everyone-stories-container > div:last-of-type {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(0, 1fr) !important;
   gap: 2px !important;
   width: 100% !important;
 }
@@ -2266,7 +2267,7 @@ input, button, textarea {
 .everyone-stories-container [class*="grid"] > div,
 .everyone-stories-container .everyone-stories-grid > div,
 .everyone-stories-container > div:last-of-type > div {
-  aspect-ratio: 1 / 1 !important;
+  aspect-ratio: 4 / 5 !important;
   padding-bottom: 0 !important;
   min-width: 0 !important;
   border-radius: 4px !important;
