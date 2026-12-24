@@ -4555,16 +4555,22 @@ export default function Dashboard() {
               body: formData
             });
             
-            if (checkRes.ok) setStoryPreviewSafety('safe');
-            else setStoryPreviewSafety('unsafe');
+            if (checkRes.ok) {
+              const checkData = await checkRes.json().catch(() => ({}));
+              setStoryPreviewSafety((checkData.isNude || checkData.unsafe || checkData.nudityDetected) ? 'unsafe' : 'safe');
+            } else {
+              setStoryPreviewSafety('error');
+            }
           } catch (err) {
-            setStoryPreviewSafety('unsafe');
+            console.error('Story moderation error:', err);
+            setStoryPreviewSafety('error');
           }
         } else {
           setStoryPreviewSafety('safe');
         }
       } catch (err) {
-        setStoryPreviewSafety('unsafe');
+        console.error('Story preview error:', err);
+        setStoryPreviewSafety('error');
       }
     }
     e.target.value = '';
@@ -4702,18 +4708,21 @@ const handleStoryUpload = async () => {
             });
             
             if (checkRes.ok) {
-              setPreviewSafety('safe');
+              const checkData = await checkRes.json().catch(() => ({}));
+              setPreviewSafety((checkData.isNude || checkData.unsafe || checkData.nudityDetected) ? 'unsafe' : 'safe');
             } else {
-              setPreviewSafety('unsafe');
+              setPreviewSafety('error');
             }
           } catch (err) {
-            setPreviewSafety('unsafe');
+            console.error('Chat image moderation error:', err);
+            setPreviewSafety('error');
           }
         } else {
           setPreviewSafety('safe');
         }
       } catch (err) {
-        setPreviewSafety('unsafe');
+        console.error('Image select error:', err);
+        setPreviewSafety('error');
       }
       
       // Clear inputs to allow re-selection
@@ -10289,13 +10298,14 @@ const handleStoryUpload = async () => {
                       body: formData
                     });
                     if (res.ok) {
-                      setStoryPreviewSafety('safe');
+                      const data = await res.json().catch(() => ({}));
+                      setStoryPreviewSafety((data.isNude || data.unsafe || data.nudityDetected) ? 'unsafe' : 'safe');
                     } else {
-                      setStoryPreviewSafety('unsafe');
+                      setStoryPreviewSafety('error');
                     }
                   } catch (e) {
                     console.error('Scan error:', e);
-                    setStoryPreviewSafety('safe');
+                    setStoryPreviewSafety('error');
                   }
                 })();
               } else {
