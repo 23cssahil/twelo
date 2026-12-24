@@ -8041,19 +8041,19 @@ const handleStoryUpload = async () => {
                       )}
 
                       {!isRecording && (
-                        <div id="main-chat-media-actions" className="media-actions" style={{ display: 'flex', gap: '10px', paddingRight: '10px', alignItems: 'center' }}>
-                          <button type="button" className="media-btn" aria-label="Choose image from gallery" onClick={() => fileInputRef.current?.click()} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                            <ImageIcon size={20} color="#a8a8a8" />
+                        <div id="main-chat-media-actions" className="media-actions" style={{ display: 'flex', gap: '6px', paddingRight: '8px', alignItems: 'center' }}>
+                          <button type="button" className="media-btn chat-media-btn" aria-label="Choose image from gallery" title="Gallery" onClick={() => fileInputRef.current?.click()}>
+                            <ImageIcon size={19} strokeWidth={1.9} />
                           </button>
-                          <input 
-                            type="file" 
-                            accept="image/jpeg, image/png, image/webp" 
-                            ref={fileInputRef} 
-                            style={{ display: 'none' }} 
-                            onChange={handleImageSelect} 
+                          <input
+                            type="file"
+                            accept="image/jpeg, image/png, image/webp"
+                            ref={fileInputRef}
+                            style={{ display: 'none' }}
+                            onChange={handleImageSelect}
                           />
-                          <button type="button" className="media-btn" onClick={startRecording} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                            <Mic size={20} color="#a8a8a8" />
+                          <button type="button" className="media-btn chat-media-btn" aria-label="Record voice note" title="Voice message" onClick={startRecording}>
+                            <Mic size={19} strokeWidth={1.9} />
                           </button>
                         </div>
                       )}
