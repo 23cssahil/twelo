@@ -7959,9 +7959,7 @@ const handleStoryUpload = async () => {
                       
                       {!isRecording && (
                         <div style={{ display: 'flex', alignItems: 'center', flex: 1, position: 'relative' }}>
-                          <button type="button" className="media-btn" onClick={() => cameraInputRef.current?.click()}
-                            <Camera size={20} color="#a8a8a8" />
-                          </button>
+                          <button type="button" className="media-btn" onClick={() => cameraInputRef.current?.click()} style={{ background: 'transparent', border: 'none', cursor: 'pointer', position: 'absolute', left: '10px', zIndex: 10 }}>
                           <input 
                             type="file" 
                             id="camera-input"
