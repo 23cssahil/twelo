@@ -9546,6 +9546,20 @@ const handleStoryUpload = async () => {
         </div>
       )}
 
+
+      const [previewImageUrl, setPreviewImageUrl] = useState(null);
+
+      useEffect(() => {
+        if (!previewImage) {
+          setPreviewImageUrl(null);
+      return;
+      }
+      const url = URL.createObjectURL(previewImage);
+      setPreviewImageUrl(url);
+      return () => URL.revokeObjectURL(url);
+      }, [previewImage]);
+
+      
       {/* Image Preview Modal */}
       {previewImage && (
         <div style={{
@@ -9558,15 +9572,16 @@ const handleStoryUpload = async () => {
             </button>
           </div>
           <div style={{ position: 'relative', display: 'inline-block' }}>
-            <img src={URL.createObjectURL(previewImage)} alt="Preview" style={{ maxWidth: '90vw', maxHeight: '70vh', borderRadius: '10px', objectFit: 'contain' }} />
+            <img src={previewImageUrl} alt="Preview" style={{ maxWidth: '90vw', maxHeight: '70vh', borderRadius: '10px', objectFit: 'contain' }} />
             <div style={{ 
               position: 'absolute', top: 10, left: 10, padding: '8px 16px', borderRadius: '30px', 
               fontSize: '14px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px',
-              background: previewSafety === 'checking' ? 'rgba(0,0,0,0.7)' : previewSafety === 'safe' ? 'rgba(16, 185, 129, 0.9)' : 'rgba(239, 68, 68, 0.9)',
+              background: previewSafety === 'checking' ? 'rgba(0,0,0,0.7)' : previewSafety === 'safe' ? 'rgba(16, 185, 129, 0.9)' : previewSafety === 'error' ? 'rgba(245, 158, 11, 0.9)' : 'rgba(239, 68, 68, 0.9)',
               color: 'white', backdropFilter: 'blur(5px)', border: '1px solid rgba(255,255,255,0.2)'
             }}>
               {previewSafety === 'checking' && '⏳ AI Scanning...'}
               {previewSafety === 'safe' && '✅ Image Safe'}
+              {previewSafety === 'error' && '⚠️ Scan Failed (Retry)'}
               {previewSafety === 'unsafe' && '⚠️ Nudity Detected (Cannot Send)'}
             </div>
           </div>
