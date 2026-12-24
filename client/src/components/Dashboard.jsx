@@ -7959,7 +7959,9 @@ const handleStoryUpload = async () => {
                       
                       {!isRecording && (
                         <div style={{ display: 'flex', alignItems: 'center', flex: 1, position: 'relative' }}>
-                          <button type="button" className="media-btn" onClick={() => cameraInputRef.current?.click()} style={{ background: 'transparent', border: 'none', cursor: 'pointer', position: 'absolute', left: '10px', zIndex: 10 }}>
+                          <button type="button" className="media-btn" aria-label="Open camera to send image" onClick={() => cameraInputRef.current?.click()} style={{ background: 'transparent', border: 'none', cursor: 'pointer', position: 'absolute', left: '10px', zIndex: 10 }}>
+                            <Camera size={20} color="#a8a8a8" />
+                            </button>
                           <input 
                             type="file" 
                             id="camera-input"
@@ -7974,7 +7976,7 @@ const handleStoryUpload = async () => {
                             autoComplete="off"
                             placeholder="Message..."
                             className="chat-text-input"
-                            style={{ paddingLeft: '40px', resize: 'none', minHeight: '44px', maxHeight: '120px', lineHeight: '24px', overflowY: 'auto' }}
+                            style={{ paddingLeft: '44px', resize: 'none', minHeight: '44px', maxHeight: '120px', lineHeight: '24px', overflowY: 'auto' }}
                             rows={1}
                             onInput={(e) => {
                               e.target.style.height = 'auto';
@@ -8031,9 +8033,7 @@ const handleStoryUpload = async () => {
 
                       {!isRecording && (
                         <div id="main-chat-media-actions" className="media-actions" style={{ display: 'flex', gap: '10px', paddingRight: '10px', alignItems: 'center' }}>
-                          <button type="button" className="media-btn" onClick={() => {
-                            window.alert('Our developers are currently working on these features. Once the bugs are fixed, they will be enabled again.');
-                          }} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                          <button type="button" className="media-btn" aria-label="Choose image from gallery" onClick={() => fileInputRef.current?.click()} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
                             <ImageIcon size={20} color="#a8a8a8" />
                           </button>
                           <input 
