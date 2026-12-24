@@ -9548,17 +9548,6 @@ const handleStoryUpload = async () => {
 
 
       const [previewImageUrl, setPreviewImageUrl] = useState(null);
-
-      useEffect(() => {
-        if (!previewImage) {
-          setPreviewImageUrl(null);
-      return;
-      }
-      const url = URL.createObjectURL(previewImage);
-      setPreviewImageUrl(url);
-      return () => URL.revokeObjectURL(url);
-      }, [previewImage]);
-
       
       {/* Image Preview Modal */}
       {previewImage && (
@@ -9572,7 +9561,7 @@ const handleStoryUpload = async () => {
             </button>
           </div>
           <div style={{ position: 'relative', display: 'inline-block' }}>
-            <img src={previewImageUrl} alt="Preview" style={{ maxWidth: '90vw', maxHeight: '70vh', borderRadius: '10px', objectFit: 'contain' }} />
+            <img src={URL.createObjectURL(previewImage)} alt="Preview" style={{ maxWidth: '90vw', maxHeight: '70vh', borderRadius: '10px', objectFit: 'contain' }} />
             <div style={{ 
               position: 'absolute', top: 10, left: 10, padding: '8px 16px', borderRadius: '30px', 
               fontSize: '14px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px',
