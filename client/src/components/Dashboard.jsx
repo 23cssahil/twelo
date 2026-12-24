@@ -8047,19 +8047,19 @@ const handleStoryUpload = async () => {
                       )}
 
                       {isRecording && (
-                        <div className="chat-recording-bar">
-                          <div className="chat-recording-status">
-                            <span className="chat-recording-dot" aria-hidden="true" />
-                            <span className="chat-recording-time">
+                        <div className="chat-recording-bar" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: '10px', width: '100%', minHeight: '44px', padding: '4px 6px 4px 14px', borderRadius: '999px', background: '#1e293b', border: '1px solid rgba(255,255,255,0.14)', boxSizing: 'border-box' }}>
+                          <div className="chat-recording-status" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: '1 1 auto', whiteSpace: 'nowrap' }}>
+                            <span className="chat-recording-dot" aria-hidden="true" style={{ width: '9px', height: '9px', borderRadius: '999px', background: '#ef4444', flexShrink: 0 }} />
+                            <span className="chat-recording-time" style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, fontSize: '0.92rem', color: '#f8fafc', lineHeight: 1 }}>
                               {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toString().padStart(2, '0')}
                             </span>
-                            <span className="chat-recording-label">Recording...</span>
+                            <span className="chat-recording-label" style={{ fontSize: '0.84rem', color: '#cbd5e1', lineHeight: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>Recording...</span>
                           </div>
-                          <div className="chat-recording-actions">
-                            <button type="button" className="chat-rec-cancel-btn" aria-label="Cancel recording" title="Cancel" onClick={cancelRecording}>
+                          <div className="chat-recording-actions" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                            <button type="button" className="chat-rec-cancel-btn" aria-label="Cancel recording" title="Cancel" onClick={cancelRecording} style={{ width: '36px', height: '36px', borderRadius: '999px', border: '1px solid rgba(239,68,68,0.35)', background: 'rgba(239,68,68,0.18)', color: '#fca5a5', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
                               <Trash2 size={18} strokeWidth={1.9} />
                             </button>
-                            <button type="button" className="chat-rec-send-btn" aria-label="Send voice note" title="Send" onClick={stopRecording}>
+                            <button type="button" className="chat-rec-send-btn" aria-label="Send voice note" title="Send" onClick={stopRecording} style={{ width: '36px', height: '36px', borderRadius: '999px', border: 'none', background: '#0095f6', color: '#ffffff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
                               <Send size={17} strokeWidth={2} style={{ transform: 'translateX(1px)' }} />
                             </button>
                           </div>
