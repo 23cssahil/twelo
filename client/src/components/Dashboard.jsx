@@ -9592,7 +9592,7 @@ const handleStoryUpload = async () => {
               />
               Send as View Once (Disappears after opening)
             </label>
-            <button onClick={confirmSendImage} disabled={isUploading || previewSafety === 'checking' || previewSafety === 'unsafe'} style={{ background: 'var(--brand-blue)', color: '#fff', padding: '15px 40px', borderRadius: '30px', border: 'none', fontSize: '1.1rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', opacity: (isUploading || previewSafety === 'checking' || previewSafety === 'unsafe') ? 0.5 : 1 }}>
+            <button onClick={confirmSendImage} disabled={isUploading || previewSafety !== 'safe'} style={{ background: 'var(--brand-blue)', color: '#fff', padding: '15px 40px', borderRadius: '30px', border: 'none', fontSize: '1.1rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', opacity: (isUploading || previewSafety !== 'safe') ? 0.5 : 1 }}>
               {isUploading ? 'Sending...' : <><Send size={20} /> Send Photo</>}
             </button>
           </div>
@@ -10525,10 +10525,10 @@ const handleStoryUpload = async () => {
               <button
                 className="se-share-btn"
                 onClick={handleStoryUpload}
-                disabled={storyUploading || storyPreviewSafety === 'checking' || storyPreviewSafety === 'unsafe'}
+                disabled={storyUploading || storyPreviewSafety !== 'safe'}
               >
                 {storyUploading ? <Loader2 className="rotating" size={20} /> : <Send size={18} />}
-                {storyUploading ? 'Posting…' : storyPreviewSafety === 'checking' ? 'Scanning your photo…' : storyPreviewSafety === 'unsafe' ? 'Flagged — cannot post' : 'Share to Story'}
+                {storyUploading ? 'Posting…' : storyPreviewSafety === 'checking' ? 'Scanning your photo…' : storyPreviewSafety === 'unsafe' ? 'Flagged — cannot post' : storyPreviewSafety === 'error' ? 'Scan failed — retry' : 'Share to Story'}
               </button>
               <div className="se-expire-note">⏳ Story stays live for 24 hours, then disappears</div>
             </div>
