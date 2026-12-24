@@ -10484,11 +10484,12 @@ const handleStoryUpload = async () => {
                 <div style={{ 
                   position: 'absolute', top: 74, left: '50%', transform: 'translateX(-50%)', padding: '8px 16px', borderRadius: '30px', 
                   fontSize: '14px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px',
-                  background: storyPreviewSafety === 'checking' ? 'rgba(0,0,0,0.7)' : storyPreviewSafety === 'safe' ? 'rgba(16, 185, 129, 0.9)' : 'rgba(239, 68, 68, 0.9)',
+                  background: storyPreviewSafety === 'checking' ? 'rgba(0,0,0,0.7)' : storyPreviewSafety === 'safe' ? 'rgba(16, 185, 129, 0.9)' : storyPreviewSafety === 'error' ? 'rgba(245, 158, 11, 0.9)' : 'rgba(239, 68, 68, 0.9)',
                   color: 'white', backdropFilter: 'blur(5px)', border: '1px solid rgba(255,255,255,0.2)'
                 }}>
                   {storyPreviewSafety === 'checking' && '⏳ AI Scanning...'}
                   {storyPreviewSafety === 'safe' && '✅ Image Safe'}
+                  {storyPreviewSafety === 'error' && '⚠️ Scan Failed (Retry)'}
                   {storyPreviewSafety === 'unsafe' && '🚫 Nudity Detected (Cannot Send)'}
                 </div>
               </>
