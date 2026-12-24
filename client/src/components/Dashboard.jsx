@@ -3282,7 +3282,9 @@ export default function Dashboard() {
 
     socket.on('new_story', () => {
       fetchStories();
-      fetcheveryoneStories();
+      setEveryoneStoriesCursor(null);
+      setHasMoreEveryoneStories(true);
+      fetcheveryoneStories(true);
     });
     
     socket.on('story_interaction', () => {
@@ -4653,8 +4655,10 @@ const handleStoryUpload = async () => {
         });
         
         if (storyRes.ok) {
+          setEveryoneStoriesCursor(null);
+          setHasMoreEveryoneStories(true);
           await fetchStories();
-          await fetcheveryoneStories();
+          await fetcheveryoneStories(true);
           setStoryEditorOpen(false);
           setStoryFile(null);
           
@@ -6084,7 +6088,7 @@ const handleStoryUpload = async () => {
                       }
                       return (
                       <div 
-                        key={group.userId} 
+                        key={`${group.userId}_${groupIdx}`} 
                         style={{ 
                           position: 'relative', 
                           paddingBottom: '150%', 
@@ -6131,6 +6135,7 @@ const handleStoryUpload = async () => {
                       </div>
                     )})}
                   </div>
+                  <div ref={loadMoreRef} style={{ height: '1px' }} />
                   {hasMoreEveryoneStories && (
                     <div style={{ textAlign: 'center', marginTop: '22px' }}>
                       <button 
