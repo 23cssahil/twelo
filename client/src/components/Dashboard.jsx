@@ -7968,9 +7968,9 @@ const handleStoryUpload = async () => {
                       
                       {!isRecording && (
                         <div style={{ display: 'flex', alignItems: 'center', flex: 1, position: 'relative' }}>
-                          <button type="button" className="media-btn" aria-label="Open camera to send image" onClick={() => cameraInputRef.current?.click()} style={{ background: 'transparent', border: 'none', cursor: 'pointer', position: 'absolute', left: '10px', zIndex: 10 }}>
-                            <Camera size={20} color="#a8a8a8" />
-                            </button>
+                          <button type="button" className="media-btn chat-camera-btn" aria-label="Open camera to send image" title="Camera" onClick={() => cameraInputRef.current?.click()}>
+                            <Camera size={19} strokeWidth={1.9} />
+                          </button>
                           <input 
                             type="file" 
                             id="camera-input"
@@ -7985,7 +7985,7 @@ const handleStoryUpload = async () => {
                             autoComplete="off"
                             placeholder="Message..."
                             className="chat-text-input"
-                            style={{ paddingLeft: '44px', resize: 'none', minHeight: '44px', maxHeight: '120px', lineHeight: '24px', overflowY: 'auto' }}
+                            style={{ flex: 1, minWidth: 0, padding: '10px 14px', resize: 'none', minHeight: '42px', maxHeight: '120px', lineHeight: '22px', overflowY: 'auto' }}
                             rows={1}
                             onInput={(e) => {
                               e.target.style.height = 'auto';
@@ -8059,13 +8059,22 @@ const handleStoryUpload = async () => {
                       )}
 
                       {isRecording && (
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button type="button" onClick={cancelRecording} style={{ width: '44px', height: '44px', borderRadius: '50%', background: 'rgba(255, 75, 75, 0.1)', color: '#ff4b4b', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.3s' }}>
-                            <Trash2 size={20} />
-                          </button>
-                          <button type="button" onClick={stopRecording} style={{ width: '44px', height: '44px', borderRadius: '50%', background: 'var(--brand-blue)', color: 'white', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 4px 15px rgba(0, 149, 246, 0.4)', transition: 'all 0.3s' }}>
-                            <Send size={18} style={{ transform: 'translateX(2px)' }} />
-                          </button>
+                        <div className="chat-recording-bar">
+                          <div className="chat-recording-status">
+                            <span className="chat-recording-dot" aria-hidden="true" />
+                            <span className="chat-recording-time">
+                              {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toString().padStart(2, '0')}
+                            </span>
+                            <span className="chat-recording-label">Recording...</span>
+                          </div>
+                          <div className="chat-recording-actions">
+                            <button type="button" className="chat-rec-cancel-btn" aria-label="Cancel recording" title="Cancel" onClick={cancelRecording}>
+                              <Trash2 size={18} strokeWidth={1.9} />
+                            </button>
+                            <button type="button" className="chat-rec-send-btn" aria-label="Send voice note" title="Send" onClick={stopRecording}>
+                              <Send size={17} strokeWidth={2} style={{ transform: 'translateX(1px)' }} />
+                            </button>
+                          </div>
                         </div>
                       )}
 
