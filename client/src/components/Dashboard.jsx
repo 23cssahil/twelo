@@ -9556,8 +9556,6 @@ const handleStoryUpload = async () => {
       )}
 
 
-      const [previewImageUrl, setPreviewImageUrl] = useState(null);
-      
       {/* Image Preview Modal */}
       {previewImage && (
         <div style={{
