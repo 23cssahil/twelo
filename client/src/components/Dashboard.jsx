@@ -6045,109 +6045,152 @@ const handleStoryUpload = async () => {
         );
 
       case 'everyone-stories': {
+          const myId = String(user?._id || user?.id || '');
+          const filteredGroups = everyoneStories.filter((group) => {
+            const first = group.stories?.[0];
+            if (!first) return false;
+            if (everyoneStoryFilter === 'videos') {
+              return group.stories.some((s) => s.mediaType === 'video');
+            }
+            if (everyoneStoryFilter === 'unseen') {
+              if (group.isAd || first.isAd) return true;
+              return group.stories.some((s) => {
+                const viewed = Array.isArray(s.viewedBy) && s.viewedBy.some((v) => String(v?._id || v) === myId);
+                return !viewed;
+              });
+            }
+            return true;
+          });
+
           return (
-            <div className="everyone-stories-container" style={{ padding: '0 15px 100px', width: '100%', maxWidth: '600px', boxSizing: 'border-box', margin: '0 auto' }}>
-              <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--panel-bg)', padding: '15px 0 12px 0', margin: '0 -15px 18px -15px', borderBottom: '1px solid var(--border-color)', textAlign: 'center' }}>
-                <h2 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--text-primary)', fontWeight: 700 }}>Global Stories</h2>
+            <div className="everyone-stories-container" style={{ padding: '0 12px 100px', width: '100%', maxWidth: '960px', boxSizing: 'border-box', margin: '0 auto' }}>
+              <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--panel-bg)', padding: '14px 0 10px 0', margin: '0 -12px 14px -12px', borderBottom: '1px solid var(--border-color)', textAlign: 'center' }}>
+                <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--text-primary)', fontWeight: 700 }}>Global Stories</h2>
                 {everyoneStories.length > 0 && (
-                  <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     {everyoneStories.reduce((n, g) => n + (g.stories?.length || 0), 0)} stories from {everyoneStories.length} creators
                   </p>
                 )}
               </div>
+
+              {everyoneStories.length > 0 && (
+                <div className="everyone-stories-filters">
+                  {['all', 'unseen', 'videos'].map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      className={`everyone-filter-btn ${everyoneStoryFilter === tab ? 'active' : ''}`}
+                      onClick={() => setEveryoneStoryFilter(tab)}
+                    >
+                      {tab === 'all' ? 'All' : tab === 'unseen' ? 'Unseen' : 'Videos'}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {everyoneStories.length === 0 ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '2px' }}>
-                    {[...Array(9)].map((_, i) => (
-                      <div key={i} style={{ position: 'relative', aspectRatio: '4 / 5', borderRadius: '4px', overflow: 'hidden', background: 'rgba(128,128,128,0.15)', animation: 'pulse 1.5s infinite ease-in-out' }}>
-                        <div style={{ position: 'absolute', top: '8px', left: '8px', right: '8px', display: 'flex', alignItems: 'center', gap: '8px', zIndex: 5, padding: '6px 8px', borderRadius: '10px' }}>
-                          <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(128,128,128,0.3)', flexShrink: 0 }} />
-                          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: '6px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <div style={{ width: '60%', height: '10px', borderRadius: '4px', background: 'rgba(128,128,128,0.3)' }}></div>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <div style={{ width: '40%', height: '8px', borderRadius: '4px', background: 'rgba(128,128,128,0.2)' }}></div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                <div className="everyone-stories-grid">
+                  {[...Array(9)].map((_, i) => (
+                    <div key={i} className="everyone-story-card" style={{ opacity: 0.55, animation: 'pulse 1.5s infinite ease-in-out' }} />
+                  ))}
+                </div>
               ) : (
                 <>
-                  <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: 'repeat(2, 1fr)', 
-                    gap: '15px'
-                  }}>
-                    {everyoneStories.map((group, groupIdx) => {
+                  <div className="everyone-stories-grid">
+                    {filteredGroups.map((group, groupIdx) => {
                       const story = group.stories[0];
                       if (!story) return null;
                       if (!story.user || typeof story.user === 'string') {
-                        story.user = { _id: group.userId, username: group.username, avatarUrl: group.avatarUrl, country: group.country, countryCode: group.countryCode };
+                        story.user = {
+                          _id: group.userId,
+                          username: group.username,
+                          avatarUrl: group.avatarUrl,
+                          country: group.country,
+                          countryCode: group.countryCode
+                        };
                       }
+                      const isSeen = Array.isArray(story.viewedBy) && story.viewedBy.some((v) => String(v?._id || v) === myId);
+                      const storyCount = group.stories.length;
+                      const hasVideo = group.stories.some((s) => s.mediaType === 'video');
+
                       return (
-                      <div 
-                        key={`${group.userId}_${groupIdx}`} 
-                        style={{ 
-                          position: 'relative', 
-                          paddingBottom: '150%', 
-                          borderRadius: '4px', 
-                          overflow: 'hidden',
-                          cursor: 'pointer',
-                          background: 'var(--panel-hover, #111)',
-                          border: '1px solid var(--border-color)',
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.18)'
-                        }}
-                        onClick={() => {
-                          setCurrentStoryUserIndex(groupIdx);
-                          setCurrentStoryIndex(0);
-                          setStoryViewerActive(true);
-                        }}
-                      >
-                        {story.mediaType === 'video' ? (
-                          // Only the first tiles auto-play — a wall of simultaneously decoding
-                          // videos on the global grid was a major source of scroll jank.
-                          <video src={story.mediaUrl} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} {...(groupIdx < 6 ? { autoPlay: true, loop: true } : { preload: 'none' })} muted playsInline />
-                        ) : (
-                          <img src={story.mediaUrl} alt="Story" loading="lazy" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-                        )}
-                        
-                        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, display: 'flex', alignItems: 'center', gap: '8px', zIndex: 5, padding: '10px 10px 26px 10px', borderRadius: '16px 16px 0 0', background: 'linear-gradient(180deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.28) 55%, transparent 100%)' }}>
-                          <img src={story.user?.avatarUrl || 'https://via.placeholder.com/30'} alt="avatar" style={{ width: '34px', height: '34px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid rgba(255,255,255,0.85)' }} />
-                          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <span style={{ color: '#fff', fontSize: '0.9rem', fontWeight: 'bold', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                                {story.user?.username || 'user'}
-                              </span>
-                              <span style={{ fontSize: '0.9rem', flexShrink: 0 }}>{getFlagEmoji(story.user?.country, story.user?.countryCode)}</span>
+                        <div
+                          key={`${group.userId}_${groupIdx}`}
+                          className="everyone-story-card"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => {
+                            const targetIdx = everyoneStories.findIndex((g) => g === group);
+                            setCurrentStoryUserIndex(targetIdx >= 0 ? targetIdx : groupIdx);
+                            setCurrentStoryIndex(0);
+                            setStoryViewerActive(true);
+                          }}
+                        >
+                          {story.mediaType === 'video' ? (
+                            <video
+                              src={story.mediaUrl}
+                              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                              {...(groupIdx < 6 ? { autoPlay: true, loop: true } : { preload: 'none' })}
+                              muted
+                              playsInline
+                            />
+                          ) : (
+                            <img
+                              src={story.mediaUrl}
+                              alt="Story"
+                              loading="lazy"
+                              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                          )}
+
+                          <div className="everyone-story-top">
+                            <div className={`everyone-story-avatar-ring ${isSeen ? 'seen' : ''}`}>
+                              <img
+                                src={story.user?.avatarUrl || 'https://via.placeholder.com/30'}
+                                alt="avatar"
+                              />
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', overflow: 'hidden' }}>
-                              <span style={{ color: '#ddd', fontSize: '0.75rem', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden', flexShrink: 1 }}>{story.user?.country || 'Earth'}</span>
-                              <span style={{ color: '#aaa', fontSize: '0.75rem', flexShrink: 0 }}>•</span>
-                              <span style={{ color: '#aaa', fontSize: '0.75rem', flexShrink: 0, textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden' }}>{timeSince(story.createdAt)}</span>
+                            {group.isAdminStory || story.isAd ? (
+                              <span className="everyone-story-badge ad">
+                                {story.isAd ? 'Ad' : 'Global'}
+                              </span>
+                            ) : (
+                              <span className="everyone-story-badge">
+                                {hasVideo ? '▶ ' : ''}{storyCount > 1 ? `${storyCount}` : '1'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="everyone-story-meta">
+                            <div className="everyone-story-name">
+                              {story.user?.username || 'user'} {getFlagEmoji(story.user?.country, story.user?.countryCode)}
+                            </div>
+                            <div className="everyone-story-sub">
+                              {timeSince(story.createdAt)}
                             </div>
                           </div>
                         </div>
-                        {group.isAdminStory && (
-                          <div style={{ position: 'absolute', top: '10px', right: '10px', background: '#ff3366', color: '#fff', fontSize: '0.7rem', padding: '2px 6px', borderRadius: '10px', fontWeight: 'bold' }}>Global</div>
-                        )}
-                      </div>
-                    )})}
+                      );
+                    })}
                   </div>
                   <div ref={loadMoreRef} style={{ height: '1px' }} />
                   {hasMoreEveryoneStories && (
                     <div style={{ textAlign: 'center', marginTop: '22px' }}>
-                      <button 
-                        className="btn btn-outline" 
-                        onClick={() => {
-                          fetcheveryoneStories();
-                        }}
+                      <button
+                        className="btn btn-outline"
+                        onClick={() => fetcheveryoneStories()}
                         disabled={isLoadingEveryoneStories}
                         style={{
-                          background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '999px',
-                          padding: '11px 24px', display: 'inline-flex', alignItems: 'center', gap: '8px',
-                          cursor: 'pointer', color: 'var(--text-primary)', fontSize: '0.92rem', fontWeight: 600
+                          background: 'var(--panel-bg)',
+                          border: '1px solid var(--border-color)',
+                          borderRadius: '999px',
+                          padding: '11px 24px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          cursor: 'pointer',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.92rem',
+                          fontWeight: 600
                         }}
                       >
                         {isLoadingEveryoneStories ? 'Loading...' : 'Load more stories'} <ChevronDown size={17} />
@@ -6156,11 +6199,9 @@ const handleStoryUpload = async () => {
                   )}
                 </>
               )}
-        
-      
-    </div>
-  );
-}
+            </div>
+          );
+        }
 
       case 'home':
         return (

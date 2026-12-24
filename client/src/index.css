@@ -2250,31 +2250,147 @@ input, button, textarea {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding-bottom: 84px;
+  padding-bottom: 96px;
   box-sizing: border-box;
   overflow: visible;
 }
 
-.everyone-stories-container [class*="grid"],
-.everyone-stories-container .everyone-stories-grid,
-.everyone-stories-container > div:last-of-type {
+.everyone-stories-filters {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 0 0 14px 0;
+}
+
+.everyone-filter-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--panel-bg);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.everyone-filter-btn.active {
+  background: var(--text-primary);
+  color: var(--panel-bg);
+  border-color: var(--text-primary);
+}
+
+.everyone-stories-grid {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 6px !important;
+  gap: 8px !important;
   width: 100% !important;
 }
 
-.everyone-stories-container [class*="grid"] > div,
-.everyone-stories-container .everyone-stories-grid > div,
-.everyone-stories-container > div:last-of-type > div {
+.everyone-story-card {
   aspect-ratio: 3 / 4 !important;
   padding-bottom: 0 !important;
   min-width: 0 !important;
-  border-radius: 4px !important;
+  border-radius: 14px !important;
   overflow: hidden !important;
   position: relative !important;
-  box-shadow: none !important;
-  filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28) !important;
+  background: #12131a !important;
+}
+
+.everyone-story-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.35) 0%,
+    rgba(0, 0, 0, 0.04) 42%,
+    rgba(0, 0, 0, 0.78) 100%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.everyone-story-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.everyone-story-avatar-ring {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  padding: 2px;
+  background: linear-gradient(135deg, #ff3366, #ff9900);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.everyone-story-avatar-ring.seen {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.everyone-story-avatar-ring img {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+  display: block;
+}
+
+.everyone-story-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(6px);
+  flex-shrink: 0;
+}
+
+.everyone-story-badge.ad {
+  background: #ff3366;
+}
+
+.everyone-story-meta {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 4;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.everyone-story-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.everyone-story-sub {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* TWELO_3X3_GLOBAL_STORIES_END */
 
