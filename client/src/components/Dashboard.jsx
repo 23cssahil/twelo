@@ -1698,6 +1698,12 @@ export default function Dashboard() {
   const [groupedStories, setGroupedStories] = useState([]);
   const [everyoneStories, seteveryoneStories] = useState([]);
   const [everyoneStoryFilter, setEveryoneStoryFilter] = useState('all');
+  // TWELO_GUEST_STORIES_RESET
+  useEffect(() => {
+    seteveryoneStories([]);
+    setEveryoneStoriesCursor(null);
+    setHasMoreEveryoneStories(true);
+  }, [user?._id, user?.isGuest]);
   const [storyViewerActive, setStoryViewerActive] = useState(false);
   const [currentStoryUserIndex, setCurrentStoryUserIndex] = useState(0);
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);

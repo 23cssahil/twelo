@@ -1536,7 +1536,9 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
     // Mutual Followers Logic
     if (req.user && req.user.userId && req.user.userId !== user._id.toString()) {
       try {
-        const currentUser = await User.findById(req.user.userId).select('following').lean();
+        const currentUser = req.user?.userId
+      ? await User.findById(req.user.userId).select('following isGuest').lean().catch(() => null)
+      : null;
         const myFollowingIds = (currentUser.following || []).map(id => id.toString());
         const targetFollowersIds = (user.followers || []).map(id => id.toString());
         const mutualIds = targetFollowersIds.filter(id => myFollowingIds.includes(id));
