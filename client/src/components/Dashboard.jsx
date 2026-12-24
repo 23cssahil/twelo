@@ -1697,6 +1697,7 @@ export default function Dashboard() {
   // Stories State
   const [groupedStories, setGroupedStories] = useState([]);
   const [everyoneStories, seteveryoneStories] = useState([]);
+  const [everyoneStoryFilter, setEveryoneStoryFilter] = useState('all');
   const [storyViewerActive, setStoryViewerActive] = useState(false);
   const [currentStoryUserIndex, setCurrentStoryUserIndex] = useState(0);
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
