@@ -7954,19 +7954,7 @@ const handleStoryUpload = async () => {
                       </div>
                     )}
                     <div className="chat-input-wrapper">
-                      {isRecording && (
-                        <div style={{ display: 'flex', alignItems: 'center', background: 'linear-gradient(90deg, rgba(255,75,75,0.15), rgba(255,75,75,0))', borderRadius: '25px', padding: '8px 15px', flex: 1, marginRight: '10px', border: '1px solid rgba(255,75,75,0.2)' }}>
-                          <div style={{ width: '12px', height: '12px', background: '#ff4b4b', borderRadius: '50%', animation: 'pulse 1.5s infinite', marginRight: '12px', boxShadow: '0 0 10px rgba(255,75,75,0.5)' }} />
-                          <span style={{ color: '#ff4b4b', fontWeight: 'bold', fontFamily: 'monospace', fontSize: '1.1rem', letterSpacing: '1px' }}>
-                            {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toString().padStart(2, '0')}
-                          </span>
-                          <span style={{ color: '#a8a8a8', fontSize: '0.85rem', marginLeft: 'auto', fontStyle: 'italic', animation: 'pulse 2s infinite' }}>
-                            Recording...
-                          </span>
-                        </div>
-                      )}
-                      
-                      {!isRecording && (
+{!isRecording && (
                         <div style={{ display: 'flex', alignItems: 'center', flex: 1, position: 'relative' }}>
                           <button type="button" className="media-btn chat-camera-btn" aria-label="Open camera to send image" title="Camera" onClick={() => cameraInputRef.current?.click()}>
                             <Camera size={19} strokeWidth={1.9} />
