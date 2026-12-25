@@ -3,7 +3,7 @@
 const TOKEN_REGEX = /((?:https?:\/\/|www\.)[^\s<]+[^\s<.,!?;:'")\]}]|(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_.-]{2,30})/gi;
 
 function getInitialColor(username) {
-  const palette = ["#38bdf8", "#60a5fa", "#a78bfa", "#34d399", "#fbbf24", "#f472b6"];
+  const palette = ["#38bdf8", "#818cf8", "#c084fc", "#34d399", "#fbbf24", "#fb7185"];
   let hash = 0;
   for (let i = 0; i < username.length; i += 1) {
     hash = (hash * 31 + username.charCodeAt(i)) >>> 0;
@@ -13,7 +13,7 @@ function getInitialColor(username) {
 
 export function renderMessageText(text, options = {}) {
   const linkColor = typeof options === "string" ? options : (options.linkColor || "#60a5fa");
-  const mentionColor = typeof options === "object" && options.mentionColor ? options.mentionColor : "#7dd3fc";
+  const mentionColor = typeof options === "object" && options.mentionColor ? options.mentionColor : "#e2e8f0";
   const onMentionClick = typeof options === "object" ? options.onMentionClick : null;
   const resolveMentionUser = typeof options === "object" ? options.resolveMentionUser : null;
 
@@ -43,12 +43,12 @@ export function renderMessageText(text, options = {}) {
               alt={username}
               loading="lazy"
               style={{
-                width: "20px",
-                height: "20px",
-                borderRadius: "50%",
+                width: "28px",
+                height: "28px",
+                borderRadius: "999px",
                 objectFit: "cover",
                 objectPosition: "center",
-                border: "1px solid rgba(255, 255, 255, 0.22)",
+                border: "1.5px solid rgba(255, 255, 255, 0.28)",
                 flexShrink: 0,
                 display: "block",
               }}
@@ -56,19 +56,20 @@ export function renderMessageText(text, options = {}) {
           ) : (
             <span
               style={{
-                width: "20px",
-                height: "20px",
-                borderRadius: "50%",
-                background: `${accent}26`,
-                border: `1px solid ${accent}66`,
-                color: accent,
+                width: "28px",
+                height: "28px",
+                borderRadius: "999px",
+                background: `linear-gradient(135deg, ${accent}38, ${accent}18)`,
+                border: `1.5px solid ${accent}80`,
+                color: "#f8fafc",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: "10px",
+                fontSize: "12px",
                 fontWeight: 700,
                 flexShrink: 0,
                 lineHeight: 1,
+                textShadow: "0 1px 2px rgba(0, 0, 0, 0.45)",
               }}
             >
               {initial}
@@ -76,14 +77,19 @@ export function renderMessageText(text, options = {}) {
           )}
           <span
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "1px",
               color: mentionColor,
               fontWeight: 600,
-              fontSize: "0.9em",
-              letterSpacing: "0.01em",
+              fontSize: "0.94em",
+              letterSpacing: "0.015em",
               whiteSpace: "nowrap",
+              paddingRight: "2px",
             }}
           >
-            @{username}
+            <span style={{ color: "#38bdf8", fontWeight: 700 }}>@</span>
+            <span>{username}</span>
           </span>
         </>
       );
@@ -91,18 +97,19 @@ export function renderMessageText(text, options = {}) {
       const chipStyle = {
         display: "inline-flex",
         alignItems: "center",
-        gap: "6px",
-        padding: "2px 9px 2px 3px",
-        margin: "1px 2px",
+        gap: "9px",
+        padding: "4px 12px 4px 5px",
+        margin: "2px 2px",
         borderRadius: "999px",
-        background: "rgba(148, 163, 184, 0.14)",
-        border: "1px solid rgba(148, 163, 184, 0.22)",
+        background: "rgba(255, 255, 255, 0.08)",
+        border: "1px solid rgba(255, 255, 255, 0.14)",
+        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.06)",
         color: mentionColor,
         cursor: typeof onMentionClick === "function" ? "pointer" : "default",
         textDecoration: "none",
         lineHeight: 1.2,
         verticalAlign: "middle",
-        transition: "background 0.15s ease, border-color 0.15s ease",
+        transition: "background 0.15s ease, border-color 0.15s ease, transform 0.12s ease",
       };
 
       if (typeof onMentionClick === "function") {
