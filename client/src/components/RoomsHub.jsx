@@ -139,6 +139,32 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   const [activeRoomId, setActiveRoomId] = useState('');
   const [messagesByRoom, setMessagesByRoom] = useState({});
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
+  const roomTypingTimersRef = useRef({});
+  const lastRoomTypingEmitRef = useRef(0);
+  const emitRoomTyping = (isTyping) => {
+    if (!socket || !activeRoomId || !userId) return;
+    const roomKey = String(activeRoomId);
+    const uname = String(currentUser?.username || currentUser?.name || '').replace(/^@/, '').trim();
+    if (isTyping) {
+      const now = Date.now();
+      if (now - lastRoomTypingEmitRef.current < 900) return;
+      lastRoomTypingEmitRef.current = now;
+      socket.emit('room_typing', {
+        roomId: roomKey,
+        userId: String(userId),
+        username: uname,
+        isTyping: true,
+      });
+    } else {
+      lastRoomTypingEmitRef.current = 0;
+      socket.emit('room_stop_typing', {
+        roomId: roomKey,
+        userId: String(userId),
+        username: uname,
+        isTyping: false,
+      });
+    }
+  };
 
   const activeTypingLabel = useMemo(() => {
     if (!activeRoomId) return '';
@@ -275,11 +301,47 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
       setStatusMsg(typeof err === 'string' ? err : err?.message || 'Room action failed');
     };
 
+    const applyRoomTyping = (payload = {}, forceStop = false) => {
+      const roomKey = String(payload.roomId || payload.room || '').trim();
+      const senderKey = String(payload.userId || payload.senderId || '').trim();
+      const uname = String(payload.username || payload.senderName || '').replace(/^@/, '').trim();
+      if (!roomKey || !senderKey || senderKey === String(userId)) return;
+
+      const timerKey = roomKey + ':' + senderKey;
+      if (roomTypingTimersRef.current[timerKey]) {
+        clearTimeout(roomTypingTimersRef.current[timerKey]);
+        delete roomTypingTimersRef.current[timerKey];
+      }
+
+      const active = !forceStop && payload.isTyping !== false;
+      setTypingUsersByRoom((prev) => {
+        const nextRoom = { ...(prev[roomKey] || {}) };
+        if (active && uname) nextRoom[senderKey] = uname;
+        else delete nextRoom[senderKey];
+        return { ...prev, [roomKey]: nextRoom };
+      });
+
+      if (active && uname) {
+        roomTypingTimersRef.current[timerKey] = setTimeout(() => {
+          setTypingUsersByRoom((prev) => {
+            const nextRoom = { ...(prev[roomKey] || {}) };
+            delete nextRoom[senderKey];
+            return { ...prev, [roomKey]: nextRoom };
+          });
+        }, 2800);
+      }
+    };
+
+    const handleRoomTyping = (payload) => applyRoomTyping(payload, false);
+    const handleRoomStopTyping = (payload) => applyRoomTyping(payload, true);
+
     socket.on('live_rooms_update', handleLiveRooms);
     socket.on('room_messages_history', handleHistory);
     socket.on('room_message_received', handleMessageReceived);
     socket.on('room_closed', handleRoomClosed);
     socket.on('rooms_hub_error', handleRoomError);
+    socket.on('room_typing', handleRoomTyping);
+    socket.on('room_stop_typing', handleRoomStopTyping);
 
     if (socket.connected) {
       socket.emit('get_live_rooms', { userId });
@@ -291,6 +353,10 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
       socket.off('room_message_received', handleMessageReceived);
       socket.off('room_closed', handleRoomClosed);
       socket.off('rooms_hub_error', handleRoomError);
+      socket.off('room_typing', handleRoomTyping);
+      socket.off('room_stop_typing', handleRoomStopTyping);
+      Object.values(roomTypingTimersRef.current).forEach((t) => clearTimeout(t));
+      roomTypingTimersRef.current = {};
     };
   }, [socket, userId, activeRoomId]);
 
@@ -943,7 +1009,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
               </button>
               <input
                 value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
+                onChange={(e) => { const v = e.target.value; setChatInput(v); emitRoomTyping(Boolean(v.trim())); }} onBlur={() => emitRoomTyping(false)}
                 placeholder="Message..."
                 style={{
                   flex: 1,
