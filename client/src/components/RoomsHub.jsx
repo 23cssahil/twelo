@@ -867,7 +867,24 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
           </div>
 
           {/* Twelo Signature Pill Composer */}
-          <form
+          {activeTypingLabel && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '4px 14px 4px',
+            fontSize: '0.78rem',
+            color: 'var(--brand-blue, #0072ff)',
+            fontWeight: 600,
+            textAlign: 'left',
+            minHeight: 22,
+          }}
+        >
+          <span>{activeTypingLabel.replace(/\btyping(?:…|...)?$/i, 'typing…')}</span>
+        </div>
+      )}
+      <form
             onSubmit={handleSendMessage}
             style={{
               padding: '10px 12px 14px',
@@ -883,7 +900,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
               type="file"
               accept="image/*"
               onChange={handleAttachPhoto}
-              style={{ display: 'none' }}
+              style={{ display: 'none' , flex: '1 1 auto', minWidth: 0, width: '100%'}}
             />
             <div
               style={{
@@ -893,8 +910,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
                 gap: 8,
                 background: '#d6d9de',
                 borderRadius: 999,
-                padding: '6px 10px 6px 14px',
-              }}
+                padding: '6px 10px 6px 14px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box', overflow: 'hidden'}}
             >
               <button
                 type="button"
@@ -946,7 +962,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
               {chatInput.trim() ? (
                 <button
                   type="submit"
-                  style={{
+                  style={{ flexShrink: 0, whiteSpace: 'nowrap', 
                     padding: '7px 14px',
                     borderRadius: 999,
                     border: 'none',
@@ -956,9 +972,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
                     cursor: 'pointer',
                     fontSize: '0.88rem',
                   }}
-                >
-                  Send
-                </button>
+                >➤</button>
               ) : (
                 <button
                   type="button"
