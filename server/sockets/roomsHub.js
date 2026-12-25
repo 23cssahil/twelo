@@ -124,24 +124,55 @@ function getRoomMusicState(roomId) {
   return state;
 }
 
+async function serializeRoomMessagesWithAvatars(history = []) {
+  const missing = history.filter((m) => !m.senderAvatar);
+  const avatarById = {};
+  const avatarByUsername = {};
+
+  if (missing.length > 0) {
+    try {
+      const objectIds = [...new Set(missing.map((m) => String(m.senderId || '').trim()).filter((id) => /^[a-fA-F0-9]{24}$/.test(id)))];
+      const usernames = [...new Set(missing.map((m) => String(m.senderName || '').replace(/^@/, '').trim()).filter(Boolean))];
+      const orClauses = [];
+      if (objectIds.length) orClauses.push({ _id: { $in: objectIds } });
+      if (usernames.length) orClauses.push({ username: { $in: usernames } });
+      if (orClauses.length) {
+        const users = await User.find({ $or: orClauses }).select('_id username avatarUrl').lean();
+        for (const u of users) {
+          if (u.avatarUrl) {
+            avatarById[String(u._id)] = u.avatarUrl;
+            if (u.username) avatarByUsername[String(u.username).toLowerCase()] = u.avatarUrl;
+          }
+        }
+      }
+    } catch {
+      // ignore avatar lookup errors
+    }
+  }
+
+  return history.map((m) => {
+    const cleanName = String(m.senderName || '').replace(/^@/, '').trim().toLowerCase();
+    return {
+      id: String(m._id),
+      roomId: m.roomId,
+      senderId: m.senderId,
+      senderName: m.senderName,
+      senderAvatar: m.senderAvatar || avatarById[String(m.senderId)] || avatarByUsername[cleanName] || '',
+      text: m.text,
+      createdAt: m.createdAt,
+    };
+  });
+}
+
 function registerRoomsHub(io, app) {
   if (app) {
-        app.get('/api/rooms-hub/:roomId/messages', async (req, res) => {
+    app.get('/api/rooms-hub/:roomId/messages', async (req, res) => {
       try {
         const roomId = String(req.params.roomId || '').trim();
         if (!roomId) return res.json({ messages: [] });
         const history = await RoomMessage.find({ roomId }).sort({ createdAt: 1 }).limit(150).lean();
-        res.json({
-          messages: history.map((m) => ({
-            id: String(m._id),
-            roomId: m.roomId,
-            senderId: m.senderId,
-            senderName: m.senderName,
-            senderAvatar: m.senderAvatar || '',
-            text: m.text,
-            createdAt: m.createdAt,
-          })),
-        });
+        const messages = await serializeRoomMessagesWithAvatars(history);
+        res.json({ messages });
       } catch (err) {
         res.status(500).json({ error: err.message });
       }
@@ -290,18 +321,8 @@ function registerRoomsHub(io, app) {
 
         socket.join(`hub_room:${roomId}`);
         const history = await RoomMessage.find({ roomId }).sort({ createdAt: 1 }).limit(100).lean();
-        socket.emit('room_messages_history', {
-          roomId,
-          messages: history.map((m) => ({
-            id: String(m._id),
-            roomId: m.roomId,
-            senderId: m.senderId,
-            senderName: m.senderName,
-            senderAvatar: m.senderAvatar || '',
-            text: m.text,
-            createdAt: m.createdAt,
-          })),
-        });
+        const messages = await serializeRoomMessagesWithAvatars(history);
+        socket.emit('room_messages_history', { roomId, messages });
         socket.emit('room_music_state', { roomId, music: getRoomMusicState(roomId) });
         await broadcastRooms(io);
       } catch (err) {
@@ -321,9 +342,14 @@ function registerRoomsHub(io, app) {
         let avatar = String(senderAvatar || '').trim();
         if (!avatar) {
           try {
-            const u = await User.findById(uid).select('avatarUrl').lean();
+            let u = /^[a-fA-F0-9]{24}$/.test(uid)
+              ? await User.findById(uid).select('avatarUrl').lean()
+              : null;
+            if (!u && senderName) {
+              u = await User.findOne({ username: String(senderName).replace(/^@/, '').trim() }).select('avatarUrl').lean();
+            }
             if (u?.avatarUrl) avatar = String(u.avatarUrl);
-          } catch {}
+          } catch { }
         }
 
         const msg = await RoomMessage.create({

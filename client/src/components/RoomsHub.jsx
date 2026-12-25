@@ -120,7 +120,7 @@ const getRoomMsgKey = (m) => {
 };
 
 const dedupeRoomMessages = (list = []) => {
-  const seen = new Set();
+  const seen = new Map();
   const out = [];
   for (const m of list) {
     if (!m) continue;
@@ -132,9 +132,17 @@ const dedupeRoomMessages = (list = []) => {
     const fallback = getRoomMsgKey(m);
     if (fallback) keys.push(fallback);
 
-    if (keys.some((k) => seen.has(k))) continue;
-    keys.forEach((k) => seen.add(k));
-    out.push(m);
+    const existingKey = keys.find((k) => seen.has(k));
+    if (existingKey) {
+      const existing = seen.get(existingKey);
+      if (existing && !existing.senderAvatar && m.senderAvatar) {
+        existing.senderAvatar = m.senderAvatar;
+      }
+      continue;
+    }
+    const copy = { ...m };
+    keys.forEach((k) => seen.set(k, copy));
+    out.push(copy);
   }
   return out;
 };
@@ -1089,11 +1097,23 @@ const activeTypingLabel = useMemo(() => {
                         <img
                           src={avatarSrc}
                           alt={msg.senderName || 'User'}
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                            if (e.currentTarget.nextSibling) e.currentTarget.nextSibling.style.display = 'grid';
+                          }}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
-                      ) : (
-                        senderInitials
-                      )}
+                      ) : null}
+                      <span
+                        style={{
+                          display: avatarSrc ? 'none' : 'grid',
+                          placeItems: 'center',
+                          width: '100%',
+                          height: '100%',
+                        }}
+                      >
+                        {senderInitials}
+                      </span>
                     </div>
                     <div
                       style={{
