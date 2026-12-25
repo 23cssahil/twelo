@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import RoomMusicPlayer, { extractYouTubeId } from './RoomMusicPlayer';
+import RoomMusicPlayer, { extractYouTubeId, fetchYouTubeTitle } from './RoomMusicPlayer';
+
+function extractYouTubeIdFromText(text = '') {
+  const value = String(text || '');
+  const urls = value.match(/https?:\/\/[^\s]+|(?:www\.)?(?:youtube\.com|youtu\.be|music\.youtube\.com)\/[^\s]+/gi) || [];
+  for (const u of urls) {
+    const id = extractYouTubeId(u);
+    if (id) return id;
+  }
+  return '';
+}
 
 const STORAGE_KEY = 'twelo_rooms_hub_v3';
 
@@ -161,6 +171,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
   const [musicByRoom, setMusicByRoom] = useState({});
   const [isMusicSparkling, setIsMusicSparkling] = useState(false);
+  const [queuedChatMsgIds, setQueuedChatMsgIds] = useState({});
   const roomTypingTimersRef = useRef({});
   const lastRoomTypingEmitRef = useRef(0);
   const emitRoomTyping = (isTyping) => {
@@ -708,6 +719,23 @@ const activeTypingLabel = useMemo(() => {
     setChatInput('');
   };
 
+  const handleAddChatSongToQueue = async (msg, videoId, playNow = false) => {
+    if (!socket || !activeRoomId || !videoId) return;
+    const msgKey = String(msg.id || msg._id || videoId);
+    setQueuedChatMsgIds((prev) => ({ ...prev, [msgKey]: playNow ? 'playing' : 'queued' }));
+    const title = await fetchYouTubeTitle(videoId);
+    socket.emit('room_music_action', {
+      roomId: String(activeRoomId),
+      action: 'add',
+      url: `https://www.youtube.com/watch?v=${videoId}`,
+      videoId,
+      title: title || `YouTube • ${videoId}`,
+      addedBy: msg.senderName || userName || 'Host',
+      playNow,
+    });
+    setStatusMsg(playNow ? '▶ Song play ho raha hai!' : '✓ Song queue me add ho gaya!');
+  };
+
   const handleAttachPhoto = (e) => {
     const file = e.target.files?.[0];
     if (!file || !activeRoom || !userId) return;
@@ -1062,6 +1090,9 @@ const activeTypingLabel = useMemo(() => {
                 const timeStr = formatTime(msg.createdAt);
                 const avatarSrc = msg.senderAvatar || (mine ? userAvatar : '');
                 const senderInitials = String(msg.senderName || 'M').replace(/^@/, '').slice(0, 2).toUpperCase();
+                const msgYtId = isRoomHost && msg.text ? extractYouTubeIdFromText(msg.text) : '';
+                const msgKey = String(msg.id || msg._id || '');
+                const chatQueueState = queuedChatMsgIds[msgKey];
 
                 return (
                   <div
@@ -1164,6 +1195,45 @@ const activeTypingLabel = useMemo(() => {
                         <span>{timeStr}</span>
                         {mine && <span style={{ color: '#0d74e7', fontWeight: 700 }}>✓✓</span>}
                       </div>
+                      {isRoomHost && msgYtId && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleAddChatSongToQueue(msg, msgYtId, false)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: 999,
+                              border: 'none',
+                              background: chatQueueState === 'queued'
+                                ? '#16a34a'
+                                : 'linear-gradient(135deg, #7c3aed, #ec4899)',
+                              color: '#ffffff',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              boxShadow: '0 2px 6px rgba(124,58,237,0.22)',
+                            }}
+                          >
+                            {chatQueueState === 'queued' ? '✓ Added to Queue' : '+ Add to Queue'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAddChatSongToQueue(msg, msgYtId, true)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: 999,
+                              border: '1px solid #cbd5e1',
+                              background: chatQueueState === 'playing' ? '#0d74e7' : '#ffffff',
+                              color: chatQueueState === 'playing' ? '#ffffff' : '#0f172a',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {chatQueueState === 'playing' ? '▶ Playing' : '▶ Play Now'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

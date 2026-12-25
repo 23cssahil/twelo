@@ -56,7 +56,7 @@ function loadYouTubeIframeAPI() {
   return ytApiPromise;
 }
 
-async function fetchYouTubeTitle(videoId) {
+export async function fetchYouTubeTitle(videoId) {
   try {
     const res = await fetch(
       `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`
@@ -101,6 +101,8 @@ export default function RoomMusicPlayer({
   const effectivePlayingRef = useRef(false);
   const roomIsPlayingRef = useRef(false);
   const currentTrackIdRef = useRef('');
+  const currentVideoIdRef = useRef('');
+  const trackPlayingReadyRef = useRef(false);
   const endedTrackSentRef = useRef('');
   const reportedDurationTrackRef = useRef('');
   const mutedRef = useRef(muted);
@@ -115,8 +117,16 @@ export default function RoomMusicPlayer({
   const roomIsPlaying = Boolean(musicState?.isPlaying && current);
   roomIsPlayingRef.current = roomIsPlaying;
   currentTrackIdRef.current = current?.id ? String(current.id) : '';
+  currentVideoIdRef.current = current?.videoId ? String(current.videoId) : '';
   const effectivePlaying = Boolean((roomIsPlaying || localTrack?.url) && !localPaused);
   effectivePlayingRef.current = effectivePlaying;
+
+  const getLiveStartSeconds = () => {
+    if (!current) return 0;
+    if (!musicState?.isPlaying) return Math.max(0, Number(musicState?.pausedAt || 0));
+    const elapsed = Math.floor((Date.now() - Number(musicState?.startedAt || Date.now())) / 1000);
+    return Math.max(0, elapsed);
+  };
 
   useEffect(() => {
     if (typeof onPlaybackActiveChange === 'function') {
@@ -243,17 +253,23 @@ export default function RoomMusicPlayer({
           },
           onStateChange: (event) => {
             if (cancelled) return;
-            if (event.data === 0 && isHostRef.current) {
-              triggerNextOnce(currentTrackIdRef.current);
+            const loadedVid = event.target.getVideoData?.()?.video_id;
+            if (event.data === 0 && isHostRef.current && trackPlayingReadyRef.current) {
+              if (!loadedVid || loadedVid === currentVideoIdRef.current) {
+                triggerNextOnce(currentTrackIdRef.current);
+              }
             }
             if (event.data === 1) {
-              try {
-                const dur = Number(event.target.getDuration?.() || 0);
-                if (dur > 0) {
-                  setDuration(dur);
-                  reportDurationOnce(currentTrackIdRef.current, dur);
-                }
-              } catch {}
+              if (!loadedVid || loadedVid === currentVideoIdRef.current) {
+                trackPlayingReadyRef.current = true;
+                try {
+                  const dur = Number(event.target.getDuration?.() || 0);
+                  if (dur > 0) {
+                    setDuration(dur);
+                    reportDurationOnce(currentTrackIdRef.current, dur);
+                  }
+                } catch {}
+              }
             }
           },
         },
@@ -286,15 +302,20 @@ export default function RoomMusicPlayer({
     try {
       if (loadedTrackKeyRef.current !== trackKey) {
         loadedTrackKeyRef.current = trackKey;
+        trackPlayingReadyRef.current = false;
+        setCurrentTime(0);
+        setDuration(0);
+        const liveSec = getLiveStartSeconds();
         if (shouldPlay) {
-          player.loadVideoById({ videoId: current.videoId, startSeconds });
+          player.loadVideoById({ videoId: current.videoId, startSeconds: liveSec });
         } else {
-          player.cueVideoById({ videoId: current.videoId, startSeconds });
+          player.cueVideoById({ videoId: current.videoId, startSeconds: liveSec });
         }
         return;
       }
 
       const ytState = player.getPlayerState?.();
+      const liveSec = getLiveStartSeconds();
       if (shouldPlay) {
         if (ytState !== 1 && ytState !== 3) {
           player.playVideo();
@@ -304,8 +325,8 @@ export default function RoomMusicPlayer({
       }
 
       const cur = Number(player.getCurrentTime?.() || 0);
-      if (Math.abs(cur - startSeconds) > 2.5 && !(duration > 0 && startSeconds >= duration - 1)) {
-        player.seekTo(startSeconds, true);
+      if (trackPlayingReadyRef.current && Math.abs(cur - liveSec) > 2.5 && !(duration > 0 && liveSec >= duration - 1)) {
+        player.seekTo(liveSec, true);
       }
     } catch {}
   }, [playerReady, current?.id, current?.videoId, roomIsPlaying, localPaused, startSeconds]);
@@ -328,6 +349,8 @@ export default function RoomMusicPlayer({
       const player = playerRef.current;
       if (!player) return;
       try {
+        const loadedVid = player.getVideoData?.()?.video_id;
+        if (!trackPlayingReadyRef.current || (loadedVid && loadedVid !== current.videoId)) return;
         const cur = Number(player.getCurrentTime?.() || 0);
         const dur = Number(player.getDuration?.() || 0);
         if (!isSeeking) setCurrentTime(cur);
@@ -392,9 +415,13 @@ export default function RoomMusicPlayer({
       const player = playerRef.current;
       if (player && playerReady) {
         try {
+          const liveSec = getLiveStartSeconds();
           player.unMute();
           player.setVolume(volume);
-          if (roomIsPlaying) player.playVideo();
+          if (roomIsPlaying) {
+            player.seekTo(liveSec, true);
+            player.playVideo();
+          }
         } catch {}
       }
     }

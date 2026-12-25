@@ -61,6 +61,47 @@ function advanceTrackIfElapsed(state) {
   }
 }
 
+function persistRoomMusicState(roomId, state) {
+  const key = String(roomId || '').trim();
+  if (!key || !state) return;
+  const payload = {
+    current: state.current || null,
+    queue: Array.isArray(state.queue) ? state.queue : [],
+    isPlaying: Boolean(state.isPlaying),
+    startedAt: Number(state.startedAt) || 0,
+    pausedAt: Number(state.pausedAt) || 0,
+  };
+  HubRoom.updateOne({ roomId: key }, { $set: { musicState: payload } }).catch(() => {});
+}
+
+async function loadRoomMusicState(roomId) {
+  const key = String(roomId || '').trim();
+  if (!key) return getDefaultMusicState();
+  if (roomMusicStates.has(key)) {
+    const cached = roomMusicStates.get(key);
+    const prevId = cached.current?.id;
+    advanceTrackIfElapsed(cached);
+    if (cached.current?.id !== prevId) persistRoomMusicState(key, cached);
+    return cached;
+  }
+  try {
+    const doc = await HubRoom.findOne({ roomId: key }).select('musicState').lean();
+    if (doc?.musicState && (doc.musicState.current || (doc.musicState.queue && doc.musicState.queue.length))) {
+      const loaded = {
+        current: doc.musicState.current || null,
+        queue: Array.isArray(doc.musicState.queue) ? doc.musicState.queue : [],
+        isPlaying: Boolean(doc.musicState.isPlaying),
+        startedAt: Number(doc.musicState.startedAt) || 0,
+        pausedAt: Number(doc.musicState.pausedAt) || 0,
+      };
+      advanceTrackIfElapsed(loaded);
+      roomMusicStates.set(key, loaded);
+      return loaded;
+    }
+  } catch {}
+  return getRoomMusicState(key);
+}
+
 function scheduleRoomMusicTimer(io, roomId) {
   const key = String(roomId || '').trim();
   clearRoomMusicTimer(key);
@@ -79,6 +120,7 @@ function scheduleRoomMusicTimer(io, roomId) {
     curState.isPlaying = Boolean(nextItem);
     curState.startedAt = nextItem ? Date.now() : 0;
     curState.pausedAt = 0;
+    persistRoomMusicState(key, curState);
     io.to(`hub_room:${key}`).emit('room_music_state', { roomId: key, music: curState });
     scheduleRoomMusicTimer(io, key);
   }, remainingMs + 400);
@@ -205,11 +247,33 @@ function registerRoomsHub(io, app) {
           return socket.emit('rooms_hub_error', { message: 'Valid user ID and title required.' });
         }
 
-        // Deactivate any previous active room hosted by this userId
-        await HubRoom.updateMany({ hostId: ownerId, isActive: true }, { $set: { isActive: false } });
-
         const roomId = String(room.id || `room_${Date.now()}_${ownerId.slice(-6)}`);
         const inviteCode = String(room.inviteCode || roomId.slice(-6).toUpperCase());
+
+        const initialYouTubeUrl = room.youtubeUrl || room.musicUrl || '';
+        const initialVideoId = extractYouTubeId(initialYouTubeUrl);
+        let initialMusicState = getDefaultMusicState();
+        if (initialVideoId) {
+          const now = Date.now();
+          initialMusicState = {
+            current: {
+              id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+              videoId: initialVideoId,
+              url: `https://www.youtube.com/watch?v=${initialVideoId}`,
+              title: String(room.youtubeTitle || `YouTube • ${initialVideoId}`).trim().slice(0, 80),
+              addedBy: String(room.hostName || 'Host'),
+              duration: 0,
+            },
+            queue: [],
+            isPlaying: true,
+            startedAt: now,
+            pausedAt: 0,
+          };
+          roomMusicStates.set(roomId, initialMusicState);
+        }
+
+        // Deactivate any previous active room hosted by this userId
+        await HubRoom.updateMany({ hostId: ownerId, isActive: true }, { $set: { isActive: false } });
 
         const doc = await HubRoom.create({
           roomId,
@@ -223,26 +287,12 @@ function registerRoomsHub(io, app) {
           locked: Boolean(room.locked),
           passcode: room.locked ? String(room.passcode || '') : '',
           isActive: true,
+          musicState: initialMusicState,
         });
 
         socket.join(`hub_room:${roomId}`);
-
-        const initialYouTubeUrl = room.youtubeUrl || room.musicUrl || '';
-        const initialVideoId = extractYouTubeId(initialYouTubeUrl);
         if (initialVideoId) {
-          const now = Date.now();
-          const state = getRoomMusicState(roomId);
-          state.current = {
-            id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
-            videoId: initialVideoId,
-            url: `https://www.youtube.com/watch?v=${initialVideoId}`,
-            title: String(room.youtubeTitle || `YouTube • ${initialVideoId}`).trim().slice(0, 80),
-            addedBy: String(room.hostName || 'Host'),
-          };
-          state.isPlaying = true;
-          state.startedAt = now;
-          state.pausedAt = 0;
-          io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: state });
+          io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: initialMusicState });
         }
 
         await broadcastRooms(io);
@@ -323,7 +373,8 @@ function registerRoomsHub(io, app) {
         const history = await RoomMessage.find({ roomId }).sort({ createdAt: 1 }).limit(100).lean();
         const messages = await serializeRoomMessagesWithAvatars(history);
         socket.emit('room_messages_history', { roomId, messages });
-        socket.emit('room_music_state', { roomId, music: getRoomMusicState(roomId) });
+        const musicState = await loadRoomMusicState(roomId);
+        socket.emit('room_music_state', { roomId, music: musicState });
         await broadcastRooms(io);
       } catch (err) {
         socket.emit('rooms_hub_error', { message: err.message });
@@ -399,17 +450,18 @@ function registerRoomsHub(io, app) {
       });
     });
 
-    socket.on('get_room_music', (payload = {}) => {
+    socket.on('get_room_music', async (payload = {}) => {
       const roomId = String(payload.roomId || '').trim();
       if (!roomId) return;
-      socket.emit('room_music_state', { roomId, music: getRoomMusicState(roomId) });
+      const music = await loadRoomMusicState(roomId);
+      socket.emit('room_music_state', { roomId, music });
     });
 
-    socket.on('room_music_action', (payload = {}) => {
+    socket.on('room_music_action', async (payload = {}) => {
       const roomId = String(payload.roomId || '').trim();
       const action = String(payload.action || '').trim();
       if (!roomId || !action) return;
-      const state = getRoomMusicState(roomId);
+      const state = await loadRoomMusicState(roomId);
       const now = Date.now();
 
       if (action === 'add') {
@@ -473,6 +525,7 @@ function registerRoomsHub(io, app) {
         const dur = Math.max(0, Math.ceil(Number(payload.duration) || 0));
         if (dur > 0 && state.current.duration !== dur) {
           state.current.duration = dur;
+          persistRoomMusicState(roomId, state);
           scheduleRoomMusicTimer(io, roomId);
         }
         return;
@@ -499,6 +552,7 @@ function registerRoomsHub(io, app) {
         state.pausedAt = 0;
       }
 
+      persistRoomMusicState(roomId, state);
       scheduleRoomMusicTimer(io, roomId);
       io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: state });
     });

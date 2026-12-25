@@ -1,5 +1,17 @@
 ﻿const mongoose = require('mongoose');
 
+const musicTrackSchema = new mongoose.Schema(
+  {
+    id: { type: String, default: '' },
+    videoId: { type: String, default: '' },
+    url: { type: String, default: '' },
+    title: { type: String, default: '' },
+    addedBy: { type: String, default: 'Host' },
+    duration: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
 const hubRoomSchema = new mongoose.Schema(
   {
     roomId: { type: String, required: true, unique: true, index: true },
@@ -13,6 +25,13 @@ const hubRoomSchema = new mongoose.Schema(
     locked: { type: Boolean, default: false },
     passcode: { type: String, default: '' },
     isActive: { type: Boolean, default: true, index: true },
+    musicState: {
+      current: { type: musicTrackSchema, default: null },
+      queue: { type: [musicTrackSchema], default: [] },
+      isPlaying: { type: Boolean, default: false },
+      startedAt: { type: Number, default: 0 },
+      pausedAt: { type: Number, default: 0 },
+    },
   },
   { timestamps: true }
 );
