@@ -276,7 +276,7 @@ const dedupeRoomMessages = (list = []) => {
   return out;
 };
 
-export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }) {
+export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom, onActiveRoomChange }) {
   const userId = useMemo(() => resolveUserId(currentUser), [currentUser]);
   const userName = currentUser?.username || currentUser?.name || 'Member';
   const userAvatar = currentUser?.avatarUrl || currentUser?.avatar || currentUser?.profilePic || '';
@@ -381,6 +381,11 @@ const activeTypingLabel = useMemo(() => {
       return next;
     });
   };
+
+  useEffect(() => {
+    onActiveRoomChange?.(Boolean(activeRoomId));
+    return () => onActiveRoomChange?.(false);
+  }, [activeRoomId, onActiveRoomChange]);
 
   useEffect(() => {
     if (!myHostedRoom) return;
@@ -926,7 +931,7 @@ const activeTypingLabel = useMemo(() => {
     return (
       <div
         style={{
-          minHeight: 'calc(100vh - 64px)',
+          minHeight: '100dvh',
           background: '#f1f5f9',
           display: 'flex',
           justifyContent: 'center',
@@ -959,7 +964,7 @@ const activeTypingLabel = useMemo(() => {
           style={{
             width: '100%',
             maxWidth: 'min(760px, 100vw)',
-            height: 'calc(100vh - 64px)',
+            height: '100dvh',
             background: '#ffffff',
             display: 'flex',
             flexDirection: 'column',

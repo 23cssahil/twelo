@@ -2052,6 +2052,7 @@ export default function Dashboard() {
   const [chatsCursor, setChatsCursor] = useState(null);
   const [chatsHasMore, setChatsHasMore] = useState(true);
   const [activeChatUser, setActiveChatUser] = useState(null);
+  const [inRoomChat, setInRoomChat] = useState(false);
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [partnerTyping, setPartnerTyping] = useState(false);
@@ -9168,7 +9169,7 @@ const handleStoryUpload = async () => {
         {renderTabContent()}
       </main>
 
-      <nav className={`mobile-nav ${((activeChatUser && activeTab === 'messages') || activeTab === 'anonymousChat') ? 'hide-on-mobile' : ''}`}>
+      <nav className={`mobile-nav ${((activeChatUser && activeTab === 'messages') || activeTab === 'anonymousChat' || (activeTab === 'roomsHub' && inRoomChat)) ? 'hide-on-mobile' : ''}`}>
         <div className={`nav-item ${activeTab === 'home' ? 'active' : ''}`} onClick={() => setActiveTab('home')}><HomeIcon size={24} /></div>
         <div className={`nav-item ${activeTab === 'search' ? 'active' : ''}`} onClick={() => setActiveTab('search')}><SearchIcon size={24} /></div>
         <div className={`nav-item ${activeTab === 'everyone-stories' ? 'active' : ''}`} onClick={() => setActiveTab('everyone-stories')}>
@@ -11418,8 +11419,14 @@ const handleStoryUpload = async () => {
       )}
 
           {activeTab === 'roomsHub' && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 55, overflowY: 'auto' }}>
-          <RoomsHub currentUser={user} socket={socket} onBackHome={() => setActiveTab('home')} onJoinRoom={(room) => { if (socket?.connected && room?.id) socket.emit('join_custom_room', { roomId: room.id, room }); }} />
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: inRoomChat ? 0 : 64, zIndex: inRoomChat ? 1005 : 55, overflowY: 'auto' }}>
+          <RoomsHub
+            currentUser={user}
+            socket={socket}
+            onBackHome={() => { setInRoomChat(false); setActiveTab('home'); }}
+            onActiveRoomChange={(isOpen) => setInRoomChat(Boolean(isOpen))}
+            onJoinRoom={(room) => { if (socket?.connected && room?.id) socket.emit('join_custom_room', { roomId: room.id, room }); }}
+          />
         </div>
       )}
     </div>
