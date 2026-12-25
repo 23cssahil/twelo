@@ -142,6 +142,7 @@ const dedupeRoomMessages = (list = []) => {
 export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }) {
   const userId = useMemo(() => resolveUserId(currentUser), [currentUser]);
   const userName = currentUser?.username || currentUser?.name || 'Member';
+  const userAvatar = currentUser?.avatarUrl || currentUser?.avatar || currentUser?.profilePic || '';
 
   const lastSendRef = useRef({ text: "", at: 0 });
   const [sendingMsg, setSendingMsg] = useState(false);
@@ -676,6 +677,7 @@ const activeTypingLabel = useMemo(() => {
       roomId: activeRoom.id,
       senderId: userId,
       senderName: userName,
+      senderAvatar: userAvatar,
       text: cleanText,
       createdAt: new Date().toISOString(),
     };
@@ -690,6 +692,7 @@ const activeTypingLabel = useMemo(() => {
         roomId: activeRoom.id,
         senderId: userId,
         senderName: userName,
+        senderAvatar: userAvatar,
         text: cleanText,
       });
     
@@ -709,6 +712,7 @@ const activeTypingLabel = useMemo(() => {
         roomId: activeRoom.id,
         senderId: userId,
         senderName: userName,
+        senderAvatar: userAvatar,
         text: '',
         imageUrl: dataUrl,
         createdAt: new Date().toISOString(),
@@ -1048,55 +1052,98 @@ const activeTypingLabel = useMemo(() => {
               activeMessages.map((msg) => {
                 const mine = String(msg.senderId) === userId;
                 const timeStr = formatTime(msg.createdAt);
+                const avatarSrc = msg.senderAvatar || (mine ? userAvatar : '');
+                const senderInitials = String(msg.senderName || 'M').replace(/^@/, '').slice(0, 2).toUpperCase();
 
                 return (
                   <div
                     key={msg.id}
                     style={{
                       display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: mine ? 'flex-end' : 'flex-start',
-                      gap: 3,
+                      flexDirection: mine ? 'row-reverse' : 'row',
+                      alignItems: 'flex-end',
+                      gap: 8,
+                      width: '100%',
                     }}
                   >
-                    {!mine && (
-                      <div style={{ fontSize: '0.72rem', color: '#64748b', paddingLeft: 6, fontWeight: 600 }}>
-                        @{msg.senderName}
-                      </div>
-                    )}
                     <div
                       style={{
-                        maxWidth: '76%',
-                        padding: msg.imageUrl ? 6 : '10px 15px',
-                        borderRadius: mine ? '20px 20px 6px 20px' : '20px 20px 20px 6px',
-                        background: mine ? '#0d74e7' : '#eef1f5',
-                        color: mine ? '#ffffff' : '#0f172a',
-                        fontSize: '0.95rem',
-                        lineHeight: 1.38,
-                        wordBreak: 'break-word',
+                        width: 30,
+                        height: 30,
+                        borderRadius: '50%',
+                        overflow: 'hidden',
+                        flexShrink: 0,
+                        background: mine
+                          ? 'linear-gradient(135deg, #0d74e7, #2563eb)'
+                          : 'linear-gradient(135deg, #7c3aed, #ec4899)',
+                        color: '#ffffff',
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        border: '1.5px solid #e2e8f0',
+                        marginBottom: 16,
                       }}
                     >
-                      {msg.imageUrl && (
+                      {avatarSrc ? (
                         <img
-                          src={msg.imageUrl}
-                          alt="attachment"
-                          style={{ maxWidth: 240, borderRadius: 14, display: 'block', marginBottom: msg.text ? 6 : 0 }}
+                          src={avatarSrc}
+                          alt={msg.senderName || 'User'}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         />
+                      ) : (
+                        senderInitials
                       )}
-                      {msg.text && renderMessageText(msg.text, mine)}
                     </div>
                     <div
                       style={{
-                        fontSize: '0.72rem',
-                        color: '#64748b',
                         display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        paddingInline: 4,
+                        flexDirection: 'column',
+                        alignItems: mine ? 'flex-end' : 'flex-start',
+                        gap: 3,
+                        maxWidth: '76%',
+                        minWidth: 0,
                       }}
                     >
-                      <span>{timeStr}</span>
-                      {mine && <span style={{ color: '#0d74e7', fontWeight: 700 }}>✓✓</span>}
+                      {!mine && (
+                        <div style={{ fontSize: '0.72rem', color: '#64748b', paddingLeft: 4, fontWeight: 600 }}>
+                          @{msg.senderName}
+                        </div>
+                      )}
+                      <div
+                        style={{
+                          padding: msg.imageUrl ? 6 : '10px 14px',
+                          borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                          background: mine ? 'linear-gradient(135deg, #0d74e7, #2563eb)' : '#eef1f5',
+                          color: mine ? '#ffffff' : '#0f172a',
+                          fontSize: '0.94rem',
+                          lineHeight: 1.38,
+                          wordBreak: 'break-word',
+                          boxShadow: mine ? '0 2px 8px rgba(13,116,231,0.18)' : 'none',
+                        }}
+                      >
+                        {msg.imageUrl && (
+                          <img
+                            src={msg.imageUrl}
+                            alt="attachment"
+                            style={{ maxWidth: 220, borderRadius: 12, display: 'block', marginBottom: msg.text ? 6 : 0 }}
+                          />
+                        )}
+                        {msg.text && renderMessageText(msg.text, mine)}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.7rem',
+                          color: '#64748b',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingInline: 4,
+                        }}
+                      >
+                        <span>{timeStr}</span>
+                        {mine && <span style={{ color: '#0d74e7', fontWeight: 700 }}>✓✓</span>}
+                      </div>
                     </div>
                   </div>
                 );
@@ -1153,90 +1200,82 @@ const activeTypingLabel = useMemo(() => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                background: '#d6d9de',
+                background: '#f1f5f9',
+                border: '1px solid #e2e8f0',
                 borderRadius: 999,
-                padding: '6px 10px 6px 14px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box', overflow: 'hidden'}}
+                padding: '5px 6px 5px 8px',
+                width: '100%',
+                maxWidth: '100%',
+                minWidth: 0,
+                boxSizing: 'border-box',
+                boxShadow: '0 2px 10px rgba(15,23,42,0.04)',
+              }}
             >
               <button
                 type="button"
-                aria-label="Camera"
+                aria-label="Attach photo"
+                title="Send photo"
                 onClick={() => fileInputRef.current?.click()}
                 style={{
                   width: 34,
                   height: 34,
                   borderRadius: '50%',
                   border: 'none',
-                  background: '#9ca3af',
-                  color: '#111827',
+                  background: '#e2e8f0',
+                  color: '#334155',
                   cursor: 'pointer',
-                  fontSize: '0.95rem',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
                 }}
               >
-                📷
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="4" ry="4" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
               </button>
               <input
                 value={chatInput}
-                onChange={(e) => { const v = e.target.value; setChatInput(v); emitRoomTyping(Boolean(v.trim())); }} onBlur={() => emitRoomTyping(false)}
+                onChange={(e) => { const v = e.target.value; setChatInput(v); emitRoomTyping(Boolean(v.trim())); }}
+                onBlur={() => emitRoomTyping(false)}
                 placeholder="Message..."
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   border: 'none',
                   outline: 'none',
                   background: 'transparent',
                   color: '#0f172a',
-                  fontSize: '0.96rem',
+                  fontSize: '0.95rem',
                 }}
               />
               <button
-                type="button"
-                aria-label="Gallery"
-                onClick={() => fileInputRef.current?.click()}
+                type="submit"
+                aria-label="Send message"
+                disabled={!chatInput.trim()}
                 style={{
-                  width: 34,
-                  height: 34,
+                  width: 36,
+                  height: 36,
                   borderRadius: '50%',
                   border: 'none',
-                  background: '#9ca3af',
-                  color: '#111827',
-                  cursor: 'pointer',
-                  fontSize: '0.9rem',
+                  background: chatInput.trim()
+                    ? 'linear-gradient(135deg, #0d74e7, #2563eb)'
+                    : '#cbd5e1',
+                  color: '#ffffff',
+                  cursor: chatInput.trim() ? 'pointer' : 'default',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                  boxShadow: chatInput.trim() ? '0 3px 10px rgba(13,116,231,0.3)' : 'none',
+                  transition: 'background 0.2s ease, transform 0.15s ease',
                 }}
               >
-                🖼
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5" />
+                  <polyline points="5 12 12 5 19 12" />
+                </svg>
               </button>
-              {chatInput.trim() ? (
-                <button
-                  type="submit"
-                  style={{ flexShrink: 0, whiteSpace: 'nowrap', 
-                    padding: '7px 14px',
-                    borderRadius: 999,
-                    border: 'none',
-                    background: '#0d74e7',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    fontSize: '0.88rem',
-                  }}
-                >➤</button>
-              ) : (
-                <button
-                  type="button"
-                  aria-label="Voice"
-                  onClick={() => setStatusMsg('Voice note room chat mein jald aayega.')}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: '50%',
-                    border: 'none',
-                    background: '#9ca3af',
-                    color: '#111827',
-                    cursor: 'pointer',
-                    fontSize: '0.95rem',
-                  }}
-                >
-                  🎤
-                </button>
-              )}
             </div>
           </form>
         </div>
@@ -1311,60 +1350,60 @@ const activeTypingLabel = useMemo(() => {
           </div>
         )}
 
-        {myHostedRoom && (
-          <form
-            onSubmit={handleSaveHostSettings}
-            style={{ padding: 14, borderRadius: 16, background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(236,72,153,0.45)', display: 'grid', gap: 10 }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <div>
-                <div style={{ fontWeight: 700 }}>
-                  Your Live Room: {myHostedRoom.title} · Code: {myHostedRoom.inviteCode}
-                </div>
-                <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
-                  Host ID: {myHostedRoom.hostId} · {myHostedRoom.locked ? 'Locked' : 'Open'} · {myHostedRoom.membersCount}/{myHostedRoom.maxMembers}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" onClick={() => handleJoin(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0d74e7', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                  Open Chat
-                </button>
-                <button type="button" onClick={() => handleShareRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                  Share Room
-                </button>
-                <button type="button" onClick={() => handleToggleLock(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#7c3aed', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                  {myHostedRoom.locked ? 'Unlock' : 'Lock'}
-                </button>
-                <button type="button" onClick={() => handleCloseRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#e11d48', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                  Close Room
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-              <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Room title" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-              <input value={editTopic} onChange={(e) => setEditTopic(e.target.value)} placeholder="Topic" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-              <input type="number" min={2} max={50} value={editMaxMembers} onChange={(e) => setEditMaxMembers(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-              {myHostedRoom.locked && (
-                <input value={editPasscode} onChange={(e) => setEditPasscode(e.target.value)} placeholder="Passcode" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-              )}
-              <button type="submit" style={{ padding: '8px 12px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>
-                Save Changes
-              </button>
-            </div>
-            <RoomMusicPlayer
-              roomId={myHostedRoom.id}
-              socket={socket}
-              isHost={true}
-              currentUserName={userName}
-              musicState={musicByRoom[String(myHostedRoom.id)] || null}
-              compact
-            />
-          </form>
-        )}
-
         {tab === 'create' ? (
-          <form onSubmit={handleCreateRoom} style={{ display: 'grid', gap: 12, padding: 18, borderRadius: 18, background: 'rgba(15,23,42,0.72)', border: '1px solid rgba(255,255,255,0.12)' }}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            {myHostedRoom && (
+              <form
+                onSubmit={handleSaveHostSettings}
+                style={{ padding: 14, borderRadius: 16, background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(236,72,153,0.45)', display: 'grid', gap: 10 }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 700 }}>
+                      Your Live Room: {myHostedRoom.title} · Code: {myHostedRoom.inviteCode}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+                      Host ID: {myHostedRoom.hostId} · {myHostedRoom.locked ? 'Locked' : 'Open'} · {myHostedRoom.membersCount}/{myHostedRoom.maxMembers}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" onClick={() => handleJoin(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0d74e7', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                      Open Chat
+                    </button>
+                    <button type="button" onClick={() => handleShareRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                      Share Room
+                    </button>
+                    <button type="button" onClick={() => handleToggleLock(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#7c3aed', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                      {myHostedRoom.locked ? 'Unlock' : 'Lock'}
+                    </button>
+                    <button type="button" onClick={() => handleCloseRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#e11d48', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                      Close Room
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Room title" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
+                  <input value={editTopic} onChange={(e) => setEditTopic(e.target.value)} placeholder="Topic" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
+                  <input type="number" min={2} max={50} value={editMaxMembers} onChange={(e) => setEditMaxMembers(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
+                  {myHostedRoom.locked && (
+                    <input value={editPasscode} onChange={(e) => setEditPasscode(e.target.value)} placeholder="Passcode" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
+                  )}
+                  <button type="submit" style={{ padding: '8px 12px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>
+                    Save Changes
+                  </button>
+                </div>
+                <RoomMusicPlayer
+                  roomId={myHostedRoom.id}
+                  socket={socket}
+                  isHost={true}
+                  currentUserName={userName}
+                  musicState={musicByRoom[String(myHostedRoom.id)] || null}
+                  compact
+                />
+              </form>
+            )}
+            <form onSubmit={handleCreateRoom} style={{ display: 'grid', gap: 12, padding: 18, borderRadius: 18, background: 'rgba(15,23,42,0.72)', border: '1px solid rgba(255,255,255,0.12)' }}>
             <div style={{ fontSize: '0.84rem', color: '#cbd5e1' }}>
               Host ID bound to your account: <strong>{userId}</strong> ({userName})
             </div>
@@ -1418,6 +1457,7 @@ const activeTypingLabel = useMemo(() => {
               Create & Add to Live Rooms
             </button>
           </form>
+          </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
             {rooms.length === 0 ? (

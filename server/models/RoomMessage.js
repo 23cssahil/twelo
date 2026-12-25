@@ -5,6 +5,7 @@ const roomMessageSchema = new mongoose.Schema(
     roomId: { type: String, required: true, index: true },
     senderId: { type: String, required: true, index: true },
     senderName: { type: String, required: true },
+    senderAvatar: { type: String, default: '' },
     text: { type: String, required: true, trim: true },
   },
   { timestamps: true }

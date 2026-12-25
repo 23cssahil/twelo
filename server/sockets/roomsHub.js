@@ -1,5 +1,6 @@
 const HubRoom = require('../models/HubRoom');
 const RoomMessage = require('../models/RoomMessage');
+const User = require('../models/User');
 
 function serializeRoom(doc) {
   return {
@@ -87,6 +88,7 @@ function registerRoomsHub(io, app) {
             roomId: m.roomId,
             senderId: m.senderId,
             senderName: m.senderName,
+            senderAvatar: m.senderAvatar || '',
             text: m.text,
             createdAt: m.createdAt,
           })),
@@ -245,6 +247,7 @@ function registerRoomsHub(io, app) {
             roomId: m.roomId,
             senderId: m.senderId,
             senderName: m.senderName,
+            senderAvatar: m.senderAvatar || '',
             text: m.text,
             createdAt: m.createdAt,
           })),
@@ -256,7 +259,7 @@ function registerRoomsHub(io, app) {
       }
     });
 
-    socket.on('send_room_message', async ({ roomId, senderId, senderName, text } = {}) => {
+    socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, text } = {}) => {
       try {
         const cleanText = String(text || '').trim();
         const uid = String(senderId || '').trim();
@@ -265,10 +268,19 @@ function registerRoomsHub(io, app) {
         const doc = await HubRoom.findOne({ roomId, isActive: true }).lean();
         if (!doc) return;
 
+        let avatar = String(senderAvatar || '').trim();
+        if (!avatar) {
+          try {
+            const u = await User.findById(uid).select('avatarUrl').lean();
+            if (u?.avatarUrl) avatar = String(u.avatarUrl);
+          } catch {}
+        }
+
         const msg = await RoomMessage.create({
           roomId,
           senderId: uid,
           senderName: senderName || 'Member',
+          senderAvatar: avatar,
           text: cleanText,
         });
 
@@ -279,6 +291,7 @@ function registerRoomsHub(io, app) {
             roomId: msg.roomId,
             senderId: msg.senderId,
             senderName: msg.senderName,
+            senderAvatar: msg.senderAvatar || '',
             text: msg.text,
             createdAt: msg.createdAt,
           },
