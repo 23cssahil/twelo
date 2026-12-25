@@ -76,11 +76,14 @@ export default function RoomMusicPlayer({
   currentUserName,
   musicState,
   compact = false,
+  onPlaybackActiveChange,
 }) {
   const [urlInput, setUrlInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [localPaused, setLocalPaused] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(85);
+  const [showControls, setShowControls] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const [localTrack, setLocalTrack] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -92,9 +95,10 @@ export default function RoomMusicPlayer({
   const fileInputRef = useRef(null);
   const playerHostRef = useRef(null);
   const playerRef = useRef(null);
+  const localAudioRef = useRef(null);
   const loadedTrackKeyRef = useRef('');
   const isHostRef = useRef(isHost);
-  const isPlayingRef = useRef(false);
+  const effectivePlayingRef = useRef(false);
   const mutedRef = useRef(muted);
   const volumeRef = useRef(volume);
 
@@ -104,8 +108,15 @@ export default function RoomMusicPlayer({
 
   const current = musicState?.current || null;
   const queue = Array.isArray(musicState?.queue) ? musicState.queue : [];
-  const isPlaying = Boolean(musicState?.isPlaying && current);
-  isPlayingRef.current = isPlaying;
+  const roomIsPlaying = Boolean(musicState?.isPlaying && current);
+  const effectivePlaying = Boolean((roomIsPlaying || localTrack?.url) && !localPaused);
+  effectivePlayingRef.current = effectivePlaying;
+
+  useEffect(() => {
+    if (typeof onPlaybackActiveChange === 'function') {
+      onPlaybackActiveChange(effectivePlaying);
+    }
+  }, [effectivePlaying, onPlaybackActiveChange]);
 
   const startSeconds = useMemo(() => {
     if (!current) return 0;
@@ -130,12 +141,20 @@ export default function RoomMusicPlayer({
     };
   }, [localTrack]);
 
+  // Sync local MP3 audio with localPaused
+  useEffect(() => {
+    const audio = localAudioRef.current;
+    if (!audio || !localTrack?.url) return;
+    if (localPaused) audio.pause();
+    else audio.play().catch(() => {});
+  }, [localPaused, localTrack?.url]);
+
   const emitAction = (payload) => {
     if (!socket || !roomId) return;
     socket.emit('room_music_action', { roomId: String(roomId), ...payload });
   };
 
-  // Initialize / destroy YouTube IFrame API player when `current` exists
+  // Initialize hidden background YouTube IFrame API player
   useEffect(() => {
     if (!current?.videoId || compact) {
       if (playerRef.current) {
@@ -159,12 +178,12 @@ export default function RoomMusicPlayer({
       playerHostRef.current.appendChild(mountEl);
 
       playerRef.current = new YT.Player(mountEl, {
-        width: '100%',
-        height: '100%',
+        width: '200',
+        height: '200',
         videoId: current.videoId,
         playerVars: {
-          autoplay: isPlayingRef.current ? 1 : 0,
-          controls: 1,
+          autoplay: effectivePlayingRef.current ? 1 : 0,
+          controls: 0,
           playsinline: 1,
           rel: 0,
           modestbranding: 1,
@@ -178,18 +197,16 @@ export default function RoomMusicPlayer({
             loadedTrackKeyRef.current = `${current.id}:${current.videoId}`;
             try {
               event.target.setVolume(volumeRef.current);
-              if (mutedRef.current) {
-                event.target.mute();
-              } else {
-                event.target.unMute();
-              }
-              if (isPlayingRef.current) {
+              if (mutedRef.current) event.target.mute();
+              else event.target.unMute();
+
+              if (effectivePlayingRef.current) {
                 event.target.playVideo();
-                // If browser blocked unmuted autoplay, fallback to muted so video still plays
+                // If browser blocks unmuted autoplay on join, fallback gracefully so user can tap Listen/Unmute
                 setTimeout(() => {
                   try {
-                    const state = event.target.getPlayerState?.();
-                    if (isPlayingRef.current && state !== 1 && state !== 3 && !event.target.isMuted?.()) {
+                    const st = event.target.getPlayerState?.();
+                    if (effectivePlayingRef.current && st !== 1 && st !== 3 && !event.target.isMuted?.()) {
                       event.target.mute();
                       setMuted(true);
                       event.target.playVideo();
@@ -222,7 +239,6 @@ export default function RoomMusicPlayer({
     };
   }, [Boolean(current?.videoId), compact]);
 
-  // Cleanup player on unmount
   useEffect(() => {
     return () => {
       if (playerRef.current) {
@@ -234,16 +250,17 @@ export default function RoomMusicPlayer({
     };
   }, []);
 
-  // Sync track changes, play/pause, and seeks on the existing player
+  // Sync track, play/pause, and seek on existing background player
   useEffect(() => {
     const player = playerRef.current;
     if (!player || !playerReady || !current?.videoId) return;
 
+    const shouldPlay = roomIsPlaying && !localPaused;
     const trackKey = `${current.id}:${current.videoId}`;
     try {
       if (loadedTrackKeyRef.current !== trackKey) {
         loadedTrackKeyRef.current = trackKey;
-        if (isPlaying) {
+        if (shouldPlay) {
           player.loadVideoById({ videoId: current.videoId, startSeconds });
         } else {
           player.cueVideoById({ videoId: current.videoId, startSeconds });
@@ -252,7 +269,7 @@ export default function RoomMusicPlayer({
       }
 
       const ytState = player.getPlayerState?.();
-      if (isPlaying) {
+      if (shouldPlay) {
         if (ytState !== 1 && ytState !== 3) {
           player.playVideo();
         }
@@ -265,7 +282,7 @@ export default function RoomMusicPlayer({
         player.seekTo(startSeconds, true);
       }
     } catch {}
-  }, [playerReady, current?.id, current?.videoId, isPlaying, startSeconds]);
+  }, [playerReady, current?.id, current?.videoId, roomIsPlaying, localPaused, startSeconds]);
 
   // Sync mute & volume without reloading iframe
   useEffect(() => {
@@ -273,10 +290,10 @@ export default function RoomMusicPlayer({
     if (!player || !playerReady) return;
     try {
       player.setVolume(volume);
-      if (muted) player.mute();
+      if (muted || localPaused) player.mute();
       else player.unMute();
     } catch {}
-  }, [playerReady, muted, volume]);
+  }, [playerReady, muted, volume, localPaused]);
 
   // Poll progress bar while playing
   useEffect(() => {
@@ -302,7 +319,10 @@ export default function RoomMusicPlayer({
       return;
     }
     setErrorMsg('');
-    if (playNow) setMuted(false);
+    if (playNow) {
+      setMuted(false);
+      setLocalPaused(false);
+    }
     setUrlInput('');
 
     const fetchedTitle = await fetchYouTubeTitle(vid);
@@ -322,22 +342,23 @@ export default function RoomMusicPlayer({
     if (localTrack?.url) URL.revokeObjectURL(localTrack.url);
     const objectUrl = URL.createObjectURL(file);
     setLocalTrack({ name: file.name, url: objectUrl });
+    setLocalPaused(false);
     e.target.value = '';
   };
 
-  const handleToggleMute = () => {
-    const nextMuted = !muted;
-    setMuted(nextMuted);
-    const player = playerRef.current;
-    if (player && playerReady) {
-      try {
-        if (nextMuted) player.mute();
-        else {
+  const handleLocalToggle = () => {
+    const nextPaused = !localPaused;
+    setLocalPaused(nextPaused);
+    if (!nextPaused) {
+      setMuted(false);
+      const player = playerRef.current;
+      if (player && playerReady) {
+        try {
           player.unMute();
           player.setVolume(volume);
-          if (isPlaying) player.playVideo();
-        }
-      } catch {}
+          if (roomIsPlaying) player.playVideo();
+        } catch {}
+      }
     }
   };
 
@@ -353,128 +374,192 @@ export default function RoomMusicPlayer({
     emitAction({ action: 'seek', time: sec });
   };
 
+  const hasSong = Boolean(current || localTrack?.url);
+
+  // If member (not host) and no song is playing at all, hide the bar cleanly
+  if (!compact && !isHost && !hasSong) {
+    return null;
+  }
+
   return (
     <div
       style={{
-        margin: compact ? 0 : '8px 10px 6px',
-        padding: 10,
-        borderRadius: 12,
-        background: 'rgba(15, 23, 42, 0.88)',
-        border: '1px solid rgba(236, 72, 153, 0.28)',
-        color: '#f8fafc',
+        position: 'relative',
+        zIndex: 10,
+        background: compact
+          ? 'rgba(15, 23, 42, 0.82)'
+          : 'linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #fdf2f8 100%)',
+        borderBottom: compact ? 'none' : '1px solid #e2e8f0',
+        border: compact ? '1px solid rgba(236, 72, 153, 0.28)' : undefined,
+        borderRadius: compact ? 12 : 0,
+        padding: compact ? '10px' : '8px 14px',
+        color: compact ? '#f8fafc' : '#0f172a',
         fontSize: 12,
+        boxSizing: 'border-box',
+        width: '100%',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {current ? `🎵 ${current.title}` : localTrack ? `🎧 ${localTrack.name} (Local)` : '🎵 Room Music (YouTube)'}
-          {queue.length > 0 && (
-            <span style={{ marginLeft: 6, opacity: 0.75, fontWeight: 400 }}>
-              ({queue.length} in queue)
-            </span>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
-          {current && !compact && (
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              style={{
-                padding: '4px 8px',
-                borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.2)',
-                background: muted ? 'rgba(236,72,153,0.3)' : 'rgba(34,197,94,0.25)',
-                color: '#fff',
-                cursor: 'pointer',
-                fontWeight: 600,
-              }}
-            >
-              {muted ? 'Tap to Unmute 🔇' : 'Sound On 🔊'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowQueue((s) => !s)}
-            style={{
-              padding: '4px 8px',
-              borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.2)',
-              background: 'rgba(255,255,255,0.08)',
-              color: '#fff',
-              cursor: 'pointer',
-            }}
-          >
-            {showQueue ? 'Hide Queue' : `Queue (${queue.length})`}
-          </button>
-        </div>
-      </div>
-
+      {/* Hidden off-screen background YouTube player (never shown as a big box) */}
       {current && !compact && (
         <div
           ref={playerHostRef}
+          aria-hidden="true"
           style={{
-            marginTop: 8,
-            borderRadius: 10,
+            position: 'fixed',
+            left: -9999,
+            top: -9999,
+            width: 200,
+            height: 200,
+            opacity: 0,
+            pointerEvents: 'none',
             overflow: 'hidden',
-            height: 165,
-            background: '#020617',
           }}
         />
       )}
 
-      {current && !compact && (
-        <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {duration > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 11, opacity: 0.75, minWidth: 34 }}>
-                {formatSec(isSeeking ? seekDraft : currentTime)}
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={Math.floor(duration)}
-                value={Math.min(Math.floor(duration), Math.floor(isSeeking ? seekDraft : currentTime))}
-                disabled={!isHost}
-                onChange={(e) => {
-                  setIsSeeking(true);
-                  setSeekDraft(Number(e.target.value));
-                }}
-                onMouseUp={(e) => isHost && handleSeekCommit(e.target.value)}
-                onTouchEnd={(e) => isHost && handleSeekCommit(e.target.value)}
-                style={{ flex: 1, accentColor: '#ec4899', cursor: isHost ? 'pointer' : 'default' }}
-              />
-              <span style={{ fontSize: 11, opacity: 0.75, minWidth: 34, textAlign: 'right' }}>
-                {formatSec(duration)}
-              </span>
-            </div>
-          )}
+      {!current && localTrack?.url && !compact && (
+        <audio ref={localAudioRef} autoPlay src={localTrack.url} style={{ display: 'none' }} />
+      )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 11, opacity: 0.75 }}>Vol</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={muted ? 0 : volume}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setVolume(v);
-                if (v > 0 && muted) setMuted(false);
-                if (v === 0 && !muted) setMuted(true);
+      {/* Compact Top Music Bar */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+          <div
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: '50%',
+              background: effectivePlaying
+                ? 'linear-gradient(135deg, #0d74e7, #ec4899)'
+                : compact
+                ? 'rgba(255,255,255,0.12)'
+                : '#e2e8f0',
+              color: effectivePlaying || compact ? '#ffffff' : '#475569',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: 13,
+              flexShrink: 0,
+              boxShadow: effectivePlaying ? '0 0 12px rgba(236, 72, 153, 0.35)' : 'none',
+            }}
+          >
+            {effectivePlaying ? '♫' : '🎵'}
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color: compact ? '#f8fafc' : '#0f172a',
               }}
-              style={{ width: 90, accentColor: '#7c3aed', cursor: 'pointer' }}
-            />
-            <span style={{ fontSize: 11, opacity: 0.7 }}>{muted ? '0%' : `${volume}%`}</span>
+            >
+              {current ? current.title : localTrack ? `${localTrack.name} (Local)` : 'Room Music — Add YouTube Song'}
+            </div>
+            <div
+              style={{
+                fontSize: '0.7rem',
+                color: compact ? '#94a3b8' : '#64748b',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>
+                {!hasSong
+                  ? 'Host can play any YouTube link'
+                  : localPaused
+                  ? 'Paused for you'
+                  : roomIsPlaying
+                  ? muted
+                    ? 'Playing (Muted) · Tap Listen'
+                    : 'Playing live in background'
+                  : 'Paused by host'}
+              </span>
+              {current && duration > 0 && (
+                <span>· {formatSec(isSeeking ? seekDraft : currentTime)} / {formatSec(duration)}</span>
+              )}
+            </div>
           </div>
         </div>
-      )}
 
-      {!current && localTrack?.url && !compact && (
-        <audio controls autoPlay src={localTrack.url} style={{ width: '100%', marginTop: 8 }} />
-      )}
+        {/* Action Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {/* Every user gets a Pause / Listen button when a song is active */}
+          {hasSong && !compact && (
+            <button
+              type="button"
+              onClick={() => {
+                if (muted && !localPaused) {
+                  setMuted(false);
+                  const player = playerRef.current;
+                  if (player && playerReady) {
+                    try {
+                      player.unMute();
+                      player.setVolume(volume);
+                      if (roomIsPlaying) player.playVideo();
+                    } catch {}
+                  }
+                } else {
+                  handleLocalToggle();
+                }
+              }}
+              style={{
+                padding: '5px 11px',
+                borderRadius: 999,
+                border: 'none',
+                background: localPaused || muted
+                  ? 'linear-gradient(135deg, #0d74e7, #2563eb)'
+                  : '#f1f5f9',
+                color: localPaused || muted ? '#ffffff' : '#0f172a',
+                cursor: 'pointer',
+                fontWeight: 700,
+                fontSize: '0.74rem',
+                boxShadow: localPaused || muted ? '0 2px 8px rgba(13,116,231,0.28)' : 'inset 0 0 0 1px #cbd5e1',
+              }}
+            >
+              {localPaused ? '▶ Listen' : muted ? '🔊 Unmute' : '⏸ Pause'}
+            </button>
+          )}
 
-      {isHost && (
-        <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {isHost && (
+            <button
+              type="button"
+              onClick={() => setShowControls((s) => !s)}
+              style={{
+                padding: '5px 11px',
+                borderRadius: 999,
+                border: 'none',
+                background: showControls
+                  ? 'linear-gradient(135deg, #7c3aed, #ec4899)'
+                  : compact
+                  ? 'rgba(255,255,255,0.12)'
+                  : '#eef2ff',
+                color: showControls || compact ? '#ffffff' : '#4338ca',
+                cursor: 'pointer',
+                fontWeight: 700,
+                fontSize: '0.74rem',
+              }}
+            >
+              {showControls ? 'Close ✕' : hasSong ? '🎛 DJ Controls' : '+ Add Song'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Host Collapsible DJ Drawer */}
+      {isHost && showControls && (
+        <div
+          style={{
+            marginTop: 10,
+            paddingTop: 10,
+            borderTop: compact ? '1px solid rgba(255,255,255,0.12)' : '1px solid #e2e8f0',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <input
               value={urlInput}
@@ -488,39 +573,67 @@ export default function RoomMusicPlayer({
                   handleAdd(true);
                 }
               }}
-              placeholder="YouTube link paste karo (e.g. youtu.be/...)..."
+              placeholder="YouTube link paste karo..."
               style={{
-                flex: 1,
-                minWidth: 160,
-                padding: '6px 8px',
-                borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.16)',
-                background: '#0b1120',
-                color: '#fff',
+                flex: '1 1 160px',
+                minWidth: 0,
+                padding: '7px 10px',
+                borderRadius: 10,
+                border: compact ? '1px solid rgba(255,255,255,0.18)' : '1px solid #cbd5e1',
+                background: compact ? '#0b1120' : '#ffffff',
+                color: compact ? '#ffffff' : '#0f172a',
+                fontSize: '0.8rem',
               }}
             />
             <button
               type="button"
-              onClick={() => handleAdd(false)}
-              style={{ padding: '6px 10px', borderRadius: 8, border: 0, background: '#7c3aed', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
+              onClick={() => handleAdd(true)}
+              style={{
+                padding: '7px 12px',
+                borderRadius: 10,
+                border: 0,
+                background: 'linear-gradient(135deg, #0d74e7, #ec4899)',
+                color: '#fff',
+                cursor: 'pointer',
+                fontWeight: 700,
+                fontSize: '0.76rem',
+              }}
             >
-              + Queue
+              ▶ Play
             </button>
             <button
               type="button"
-              onClick={() => handleAdd(true)}
-              style={{ padding: '6px 10px', borderRadius: 8, border: 0, background: '#ec4899', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
+              onClick={() => handleAdd(false)}
+              style={{
+                padding: '7px 11px',
+                borderRadius: 10,
+                border: 0,
+                background: '#7c3aed',
+                color: '#fff',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: '0.76rem',
+              }}
             >
-              ▶ Play
+              + Queue
             </button>
             {!compact && (
               <>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.08)', color: '#fff', cursor: 'pointer' }}
+                  style={{
+                    padding: '7px 10px',
+                    borderRadius: 10,
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#334155',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    fontSize: '0.76rem',
+                  }}
                 >
-                  Upload MP3
+                  MP3
                 </button>
                 <input
                   ref={fileInputRef}
@@ -534,80 +647,183 @@ export default function RoomMusicPlayer({
           </div>
 
           {errorMsg && (
-            <div style={{ color: '#fda4af', fontSize: 11 }}>{errorMsg}</div>
+            <div style={{ color: compact ? '#fda4af' : '#dc2626', fontSize: '0.74rem', fontWeight: 600 }}>
+              {errorMsg}
+            </div>
           )}
 
           {current && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => emitAction({ action: 'toggle' })}
-                style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.08)', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
-              >
-                {isPlaying ? '⏸ Pause' : '▶ Resume'}
-              </button>
-              <button
-                type="button"
-                onClick={() => emitAction({ action: 'next' })}
-                style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.08)', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
-              >
-                Next ⏭
-              </button>
-              <button
-                type="button"
-                onClick={() => emitAction({ action: 'clear' })}
-                style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.15)', color: '#fca5a5', cursor: 'pointer', fontWeight: 600 }}
-              >
-                ⏹ Clear All
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+            <>
+              {!compact && duration > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 11, color: '#64748b', minWidth: 34 }}>
+                    {formatSec(isSeeking ? seekDraft : currentTime)}
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.floor(duration)}
+                    value={Math.min(Math.floor(duration), Math.floor(isSeeking ? seekDraft : currentTime))}
+                    onChange={(e) => {
+                      setIsSeeking(true);
+                      setSeekDraft(Number(e.target.value));
+                    }}
+                    onMouseUp={(e) => handleSeekCommit(e.target.value)}
+                    onTouchEnd={(e) => handleSeekCommit(e.target.value)}
+                    style={{ flex: 1, accentColor: '#0d74e7', cursor: 'pointer' }}
+                  />
+                  <span style={{ fontSize: 11, color: '#64748b', minWidth: 34, textAlign: 'right' }}>
+                    {formatSec(duration)}
+                  </span>
+                </div>
+              )}
 
-      {showQueue && (
-        <div style={{ marginTop: 8, maxHeight: 140, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {queue.length === 0 ? (
-            <div style={{ opacity: 0.65 }}>Queue khali hai.</div>
-          ) : (
-            queue.map((q, idx) => (
-              <div
-                key={q.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 6,
-                  padding: '4px 6px',
-                  borderRadius: 6,
-                  background: 'rgba(255,255,255,0.05)',
-                }}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                  {idx + 1}. {q.title}
-                </span>
-                {isHost && (
-                  <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                    <button
-                      type="button"
-                      title="Play now"
-                      onClick={() => emitAction({ action: 'play_queued', itemId: q.id })}
-                      style={{ border: 0, background: 'rgba(236,72,153,0.25)', color: '#f9a8d4', borderRadius: 4, padding: '2px 6px', cursor: 'pointer' }}
-                    >
-                      ▶
-                    </button>
-                    <button
-                      type="button"
-                      title="Remove"
-                      onClick={() => emitAction({ action: 'remove', itemId: q.id })}
-                      style={{ border: 0, background: 'transparent', color: '#f87171', cursor: 'pointer' }}
-                    >
-                      ✕
-                    </button>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => emitAction({ action: 'toggle' })}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      border: compact ? '1px solid rgba(255,255,255,0.2)' : '1px solid #cbd5e1',
+                      background: compact ? 'rgba(255,255,255,0.08)' : '#ffffff',
+                      color: compact ? '#ffffff' : '#0f172a',
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                      fontSize: '0.75rem',
+                    }}
+                  >
+                    {roomIsPlaying ? '⏸ Pause All' : '▶ Resume All'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => emitAction({ action: 'next' })}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      border: compact ? '1px solid rgba(255,255,255,0.2)' : '1px solid #cbd5e1',
+                      background: compact ? 'rgba(255,255,255,0.08)' : '#ffffff',
+                      color: compact ? '#ffffff' : '#0f172a',
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                      fontSize: '0.75rem',
+                    }}
+                  >
+                    Next ⏭
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowQueue((q) => !q)}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      border: compact ? '1px solid rgba(255,255,255,0.2)' : '1px solid #cbd5e1',
+                      background: compact ? 'rgba(255,255,255,0.08)' : '#ffffff',
+                      color: compact ? '#ffffff' : '#0f172a',
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                      fontSize: '0.75rem',
+                    }}
+                  >
+                    Queue ({queue.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => emitAction({ action: 'clear' })}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(239,68,68,0.35)',
+                      background: 'rgba(239,68,68,0.1)',
+                      color: compact ? '#fca5a5' : '#dc2626',
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                      fontSize: '0.75rem',
+                    }}
+                  >
+                    Clear
+                  </button>
+                </div>
+
+                {!compact && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontSize: 11, color: '#64748b' }}>Vol</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={muted ? 0 : volume}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setVolume(v);
+                        if (v > 0 && muted) setMuted(false);
+                        if (v === 0 && !muted) setMuted(true);
+                      }}
+                      style={{ width: 78, accentColor: '#7c3aed', cursor: 'pointer' }}
+                    />
                   </div>
                 )}
               </div>
-            ))
+            </>
+          )}
+
+          {showQueue && (
+            <div style={{ maxHeight: 120, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {queue.length === 0 ? (
+                <div style={{ color: compact ? '#94a3b8' : '#64748b', fontSize: '0.75rem' }}>Queue khali hai.</div>
+              ) : (
+                queue.map((q, idx) => (
+                  <div
+                    key={q.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      padding: '5px 8px',
+                      borderRadius: 8,
+                      background: compact ? 'rgba(255,255,255,0.06)' : '#ffffff',
+                      border: compact ? 'none' : '1px solid #e2e8f0',
+                    }}
+                  >
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                      {idx + 1}. {q.title}
+                    </span>
+                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => emitAction({ action: 'play_queued', itemId: q.id })}
+                        style={{
+                          border: 0,
+                          background: '#0d74e7',
+                          color: '#ffffff',
+                          borderRadius: 6,
+                          padding: '2px 7px',
+                          cursor: 'pointer',
+                          fontSize: '0.72rem',
+                        }}
+                      >
+                        ▶
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => emitAction({ action: 'remove', itemId: q.id })}
+                        style={{
+                          border: 0,
+                          background: 'transparent',
+                          color: '#ef4444',
+                          cursor: 'pointer',
+                          fontWeight: 700,
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           )}
         </div>
       )}

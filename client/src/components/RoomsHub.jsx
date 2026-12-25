@@ -3,6 +3,16 @@ import RoomMusicPlayer, { extractYouTubeId } from './RoomMusicPlayer';
 
 const STORAGE_KEY = 'twelo_rooms_hub_v3';
 
+const SPARKLE_PARTICLES = Array.from({ length: 22 }, (_, i) => ({
+  id: i,
+  left: `${(i * 4.7 + (i % 3) * 3) % 96}%`,
+  delay: `${((i * 0.43) % 4.5).toFixed(2)}s`,
+  duration: `${(4.2 + (i % 5) * 0.9).toFixed(2)}s`,
+  size: 11 + (i % 4) * 3,
+  symbol: ['✨', '✦', '✧', '♪', '⋆'][i % 5],
+  color: ['#0d74e7', '#ec4899', '#7c3aed', '#f59e0b', '#38bdf8'][i % 5],
+}));
+
 function buildStore(rooms = []) {
   const byId = {};
   const order = [];
@@ -141,6 +151,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   const [messagesByRoom, setMessagesByRoom] = useState({});
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
   const [musicByRoom, setMusicByRoom] = useState({});
+  const [isMusicSparkling, setIsMusicSparkling] = useState(false);
   const roomTypingTimersRef = useRef({});
   const lastRoomTypingEmitRef = useRef(0);
   const emitRoomTyping = (isTyping) => {
@@ -714,6 +725,16 @@ const activeTypingLabel = useMemo(() => {
   if (activeRoom) {
     const owner = isOwner(activeRoom);
     const initials = (activeRoom.hostName || activeRoom.title || 'R').slice(0, 2).toUpperCase();
+    const isRoomHost = Boolean(
+      owner ||
+      isOwner(activeRoom) ||
+      (hostedRoomId && activeRoomId && String(hostedRoomId) === String(activeRoomId)) ||
+      (myHostedRoom && activeRoomId && String(myHostedRoom.id || myHostedRoom._id || '') === String(activeRoomId)) ||
+      (userId && activeRoom && [
+        activeRoom.hostId, activeRoom.creatorId, activeRoom.createdBy, activeRoom.ownerId, activeRoom.userId,
+        activeRoom.host?.id, activeRoom.host?._id, activeRoom.creator?.id, activeRoom.creator?._id,
+      ].some((v) => v != null && String(v).trim().toLowerCase() === String(userId).trim().toLowerCase()))
+    );
 
     return (
       <div
@@ -725,6 +746,28 @@ const activeTypingLabel = useMemo(() => {
           padding: 0,
         }}
       >
+        <style>{`
+          @keyframes tweloSparkleFall {
+            0% {
+              transform: translateY(-20px) translateX(0px) scale(0.75) rotate(0deg);
+              opacity: 0;
+            }
+            12% {
+              opacity: 0.9;
+            }
+            50% {
+              transform: translateY(45vh) translateX(12px) scale(1.08) rotate(160deg);
+              opacity: 0.75;
+            }
+            88% {
+              opacity: 0.5;
+            }
+            100% {
+              transform: translateY(92vh) translateX(-10px) scale(0.7) rotate(320deg);
+              opacity: 0;
+            }
+          }
+        `}</style>
         <div
           style={{
             width: '100%',
@@ -735,20 +778,54 @@ const activeTypingLabel = useMemo(() => {
             gridTemplateRows: 'auto 1fr auto',
             boxShadow: '0 8px 30px rgba(15,23,42,0.08)',
             position: 'relative',
+            overflow: 'hidden',
           }}
         >
-          {/* Twelo Signature Header */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '10px 14px',
-              background: '#ffffff',
-              borderBottom: '1px solid #e5e7eb',
-              gap: 10,
-            }}
-          >
+          {/* Falling Sparkles Overlay when Room Music is playing */}
+          {isMusicSparkling && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+                overflow: 'hidden',
+                zIndex: 3,
+              }}
+            >
+              {SPARKLE_PARTICLES.map((sp) => (
+                <span
+                  key={sp.id}
+                  style={{
+                    position: 'absolute',
+                    top: -24,
+                    left: sp.left,
+                    fontSize: sp.size,
+                    color: sp.color,
+                    textShadow: `0 0 8px ${sp.color}55`,
+                    animation: `tweloSparkleFall ${sp.duration} linear ${sp.delay} infinite`,
+                    userSelect: 'none',
+                  }}
+                >
+                  {sp.symbol}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Top Bar: Twelo Signature Header + Top Music Bar */}
+          <div style={{ position: 'relative', zIndex: 12, background: '#ffffff' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 14px',
+                background: '#ffffff',
+                borderBottom: '1px solid #e5e7eb',
+                gap: 10,
+              }}
+            >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               <button
                 type="button"
@@ -847,6 +924,16 @@ const activeTypingLabel = useMemo(() => {
                 ⋮
               </button>
             </div>
+            </div>
+
+            <RoomMusicPlayer
+              roomId={activeRoomId}
+              socket={socket}
+              isHost={isRoomHost}
+              currentUserName={currentUser?.username || currentUser?.name || 'Host'}
+              musicState={musicByRoom[String(activeRoomId)] || null}
+              onPlaybackActiveChange={setIsMusicSparkling}
+            />
           </div>
 
           {showRoomMenu && (
@@ -918,7 +1005,12 @@ const activeTypingLabel = useMemo(() => {
               display: 'flex',
               flexDirection: 'column',
               gap: 12,
-              background: '#ffffff',
+              position: 'relative',
+              zIndex: 4,
+              background: isMusicSparkling
+                ? 'linear-gradient(180deg, #faf5ff 0%, #ffffff 35%, #f8fafc 100%)'
+                : '#ffffff',
+              transition: 'background 0.4s ease',
             }}
           >
             {statusMsg && (
@@ -1018,27 +1110,8 @@ const activeTypingLabel = useMemo(() => {
           }}
         >
           <span>{activeTypingLabel.replace(/\btyping(?:…|...)?$/i, 'typing…')}</span>
-</div>
+        </div>
       )}
-      
-      <div style={{ padding: '0 4px' }}>
-        <RoomMusicPlayer
-              roomId={activeRoomId}
-              socket={socket}
-              isHost={Boolean(
-  owner ||
-  isOwner(activeRoom) ||
-  (hostedRoomId && activeRoomId && String(hostedRoomId) === String(activeRoomId)) ||
-  (myHostedRoom && activeRoomId && String(myHostedRoom.id || myHostedRoom._id || "") === String(activeRoomId)) ||
-  (userId && activeRoom && [
-    activeRoom.hostId, activeRoom.creatorId, activeRoom.createdBy, activeRoom.ownerId, activeRoom.userId,
-    activeRoom.host?.id, activeRoom.host?._id, activeRoom.creator?.id, activeRoom.creator?._id,
-  ].some((v) => v != null && String(v).trim().toLowerCase() === String(userId).trim().toLowerCase()))
-)}
-              currentUserName={currentUser?.username || currentUser?.name || 'Host'}
-              musicState={musicByRoom[String(activeRoomId)] || null}
-            />
-      </div>
       <form
             onSubmit={handleSendMessage}
             style={{
