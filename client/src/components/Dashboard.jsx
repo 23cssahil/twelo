@@ -10283,42 +10283,50 @@ const handleStoryUpload = async () => {
 
       {/* Rich Message Incoming Toast */}
       {msgToast.show && msgToast.sender && (
-        <SwipeableTopToast
-          key={String(msgToast.messageId || msgToast.sender?._id || 'msg-toast')}
-          toastKey={`${msgToast.messageId || ''}:${msgToast.messageText || ''}`}
-          duration={2000}
-          onDismiss={() => setMsgToast(prev => ({ ...prev, show: false }))}
-          onOpen={() => {
-            if (msgToast.senderId) {
-              startChatWithUser({ _id: msgToast.senderId, username: msgToast.sender.username, avatarUrl: msgToast.sender.avatarUrl });
-            }
-            setMsgToast(prev => ({ ...prev, show: false }));
-          }}
-        >
-          <div
+        <div
           style={{
             position: 'fixed',
             top: 'max(12px, calc(env(safe-area-inset-top, 0px) + 10px))',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 99999,
-            background: 'rgba(24, 26, 31, 0.92)',
-            border: '1px solid rgba(255,255,255,0.07)',
-            backdropFilter: 'blur(14px)',
-            WebkitBackdropFilter: 'blur(14px)',
-            color: '#fff',
-            padding: '10px 12px',
-            borderRadius: '14px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+            left: 0,
+            right: 0,
             display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            animation: 'msgToastSlide 4s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-            minWidth: '240px',
-            maxWidth: '320px',
-            cursor: 'pointer',
-          }}>
-          <div style={{ width: '38px', height: '38px', borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: '#2a2d33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.95rem', fontWeight: 600, color: '#aab0b8' }}>
+            justifyContent: 'center',
+            padding: '0 14px',
+            zIndex: 2147483647,
+            pointerEvents: 'none',
+          }}
+        >
+          <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: '340px' }}>
+            <SwipeableTopToast
+              key={String(msgToast.messageId || msgToast.sender?._id || 'msg-toast')}
+              toastKey={`${msgToast.messageId || ''}:${msgToast.messageText || ''}`}
+              duration={4500}
+              onDismiss={() => setMsgToast(prev => ({ ...prev, show: false }))}
+              onOpen={() => {
+                if (msgToast.senderId) {
+                  startChatWithUser({ _id: msgToast.senderId, username: msgToast.sender.username, avatarUrl: msgToast.sender.avatarUrl });
+                }
+                setMsgToast(prev => ({ ...prev, show: false }));
+              }}
+            >
+              <div
+                style={{
+                  background: 'rgba(24, 26, 31, 0.96)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  backdropFilter: 'blur(14px)',
+                  WebkitBackdropFilter: 'blur(14px)',
+                  color: '#fff',
+                  padding: '10px 12px',
+                  borderRadius: '14px',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  minWidth: '240px',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ width: '38px', height: '38px', borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: '#2a2d33', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.95rem', fontWeight: 600, color: '#aab0b8' }}>
             {msgToast.sender.avatarUrl
               ? <img src={msgToast.sender.avatarUrl} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : msgToast.sender.username?.charAt(0)?.toUpperCase()}
@@ -10327,17 +10335,15 @@ const handleStoryUpload = async () => {
             <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>@{msgToast.sender.username}</div>
             <div style={{ fontSize: '0.82rem', fontWeight: 400, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.3 }}>{msgToast.messageText}</div>
           </div>
-          <ChevronRight size={16} color="rgba(255,255,255,0.25)" style={{ flexShrink: 0 }} />
-          <style>{`
-            @keyframes msgToastSlide {
-              0% { transform: translateX(-50%) translateY(-160%); opacity: 0; }
-              12% { transform: translateX(-50%) translateY(0); opacity: 1; }
-              82% { transform: translateX(-50%) translateY(0); opacity: 1; }
-              100% { transform: translateX(-50%) translateY(-160%); opacity: 0; }
-            }
-          `}</style>
+                <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>@{msgToast.sender.username}</div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 400, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.3 }}>{msgToast.messageText}</div>
+          </div>
+                <ChevronRight size={16} color="rgba(255,255,255,0.25)" style={{ flexShrink: 0 }} />
+              </div>
+            </SwipeableTopToast>
+          </div>
         </div>
-        </SwipeableTopToast>
       )}
 
       
