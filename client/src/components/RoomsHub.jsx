@@ -167,15 +167,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
       });
     }
   };
-
-            <RoomMusicPlayer
-              roomId={activeRoomId}
-              socket={socket}
-              isHost={String(activeRoom?.hostId || activeRoom?.creatorId || '') === String(userId)}
-              currentUserName={currentUser?.username || currentUser?.name || 'Host'}
-              musicState={musicByRoom[String(activeRoomId)] || null}
-            />
-  const activeTypingLabel = useMemo(() => {
+const activeTypingLabel = useMemo(() => {
     if (!activeRoomId) return '';
     const map = (typingUsersByRoom && typingUsersByRoom[activeRoomId]) || {};
     const names = Object.values(map).filter(Boolean);
@@ -976,6 +968,13 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
           }}
         >
           <span>{activeTypingLabel.replace(/\btyping(?:…|...)?$/i, 'typing…')}</span>
+            <RoomMusicPlayer
+              roomId={activeRoomId}
+              socket={socket}
+              isHost={String(activeRoom?.hostId || activeRoom?.creatorId || '') === String(userId)}
+              currentUserName={currentUser?.username || currentUser?.name || 'Host'}
+              musicState={musicByRoom[String(activeRoomId)] || null}
+            />
         </div>
       )}
       <form
