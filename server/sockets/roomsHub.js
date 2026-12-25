@@ -381,7 +381,7 @@ function registerRoomsHub(io, app) {
       }
     });
 
-    socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, text } = {}) => {
+    socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, clientMsgId, text } = {}) => {
       try {
         const cleanText = String(text || '').trim();
         const uid = String(senderId || '').trim();
@@ -415,6 +415,7 @@ function registerRoomsHub(io, app) {
           roomId,
           message: {
             id: String(msg._id),
+            clientMsgId: clientMsgId ? String(clientMsgId) : undefined,
             roomId: msg.roomId,
             senderId: msg.senderId,
             senderName: msg.senderName,

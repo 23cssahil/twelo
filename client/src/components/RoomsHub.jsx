@@ -320,6 +320,31 @@ const activeTypingLabel = useMemo(() => {
       setMessagesByRoom((prev) => {
         const current = prev[roomId] || [];
         if (current.some((m) => m.id === message.id)) return prev;
+
+        const msgTs = message.createdAt ? new Date(message.createdAt).getTime() : Date.now();
+        const optimisticIdx = current.findIndex((m) => {
+          if (message.clientMsgId && m.clientMsgId && m.clientMsgId === message.clientMsgId) return true;
+          if (
+            String(m.id || '').startsWith('msg_') &&
+            String(m.senderId) === String(message.senderId) &&
+            String(m.text || '').trim() === String(message.text || '').trim()
+          ) {
+            const mTs = m.createdAt ? new Date(m.createdAt).getTime() : msgTs;
+            return Math.abs(msgTs - mTs) < 8000;
+          }
+          return false;
+        });
+
+        if (optimisticIdx !== -1) {
+          const updated = [...current];
+          updated[optimisticIdx] = {
+            ...updated[optimisticIdx],
+            ...message,
+            senderAvatar: message.senderAvatar || updated[optimisticIdx].senderAvatar || '',
+          };
+          return { ...prev, [roomId]: updated };
+        }
+
         return { ...prev, [roomId]: [...current, message] };
       });
     };
@@ -691,8 +716,10 @@ const activeTypingLabel = useMemo(() => {
     const cleanText = chatInput.trim();
     if (!cleanText) return;
 
+    const clientMsgId = `cm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const localMsg = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      clientMsgId,
       roomId: activeRoom.id,
       senderId: userId,
       senderName: userName,
@@ -709,6 +736,7 @@ const activeTypingLabel = useMemo(() => {
     if (socket?.connected) {
       socket.emit('send_room_message', {
         roomId: activeRoom.id,
+        clientMsgId,
         senderId: userId,
         senderName: userName,
         senderAvatar: userAvatar,
@@ -1080,12 +1108,12 @@ const activeTypingLabel = useMemo(() => {
               </div>
             )}
 
-            {activeMessages.length === 0 ? (
+            {dedupedActiveMessages.length === 0 ? (
               <div style={{ color: '#64748b', textAlign: 'center', marginTop: 36, fontSize: '0.9rem' }}>
                 No messages yet in <strong>{activeRoom.title}</strong>. Say hi!
               </div>
             ) : (
-              activeMessages.map((msg) => {
+              dedupedActiveMessages.map((msg) => {
                 const mine = String(msg.senderId) === userId;
                 const timeStr = formatTime(msg.createdAt);
                 const avatarSrc = msg.senderAvatar || (mine ? userAvatar : '');
@@ -1100,7 +1128,7 @@ const activeTypingLabel = useMemo(() => {
                     style={{
                       display: 'flex',
                       flexDirection: mine ? 'row-reverse' : 'row',
-                      alignItems: 'flex-end',
+                      alignItems: mine ? 'flex-end' : 'flex-start',
                       gap: 8,
                       width: '100%',
                     }}
@@ -1121,7 +1149,8 @@ const activeTypingLabel = useMemo(() => {
                         fontSize: '0.7rem',
                         fontWeight: 700,
                         border: '1.5px solid #e2e8f0',
-                        marginBottom: 16,
+                        marginTop: mine ? 0 : 2,
+                        marginBottom: mine ? 16 : 0,
                       }}
                     >
                       {avatarSrc ? (
