@@ -2099,6 +2099,7 @@ export default function Dashboard() {
   const cameraInputRef = useRef(null);
   
   const [previewImage, setPreviewImage] = useState(null);
+  const [avatarLightbox, setAvatarLightbox] = useState(null);
   const [isViewOnce, setIsViewOnce] = useState(false);
 
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, msgId: null, isSender: false });
@@ -4844,6 +4845,16 @@ const handleStoryUpload = async () => {
         img.onerror = error => reject(error);
       };
       reader.onerror = error => reject(error);
+    });
+  };
+
+  const openAvatarOrStory = (e, targetUser, hasStory) => {
+    if (hasStory) return;
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    setAvatarLightbox({
+      url: targetUser?.avatarUrl || targetUser?.avatar || '',
+      username: targetUser?.username || 'User',
+      user: targetUser
     });
   };
 
@@ -11031,6 +11042,73 @@ const handleStoryUpload = async () => {
           </div>
         </div>
       )}
+      {avatarLightbox && (
+        <div
+          onClick={() => setAvatarLightbox(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2147483647,
+            background: 'rgba(0, 0, 0, 0.9)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '18px',
+            padding: '24px'
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setAvatarLightbox(null)}
+            aria-label="Close profile photo"
+            style={{
+              position: 'fixed',
+              top: '20px',
+              right: '20px',
+              width: '42px',
+              height: '42px',
+              borderRadius: '50%',
+              border: '1px solid rgba(255,255,255,0.25)',
+              background: 'rgba(255,255,255,0.12)',
+              color: '#fff',
+              fontSize: '22px',
+              cursor: 'pointer'
+            }}
+          >
+            ×
+          </button>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(76vw, 320px)',
+              height: 'min(76vw, 320px)',
+              borderRadius: '50%',
+              overflow: 'hidden',
+              border: '3px solid rgba(255,255,255,0.24)',
+              boxShadow: '0 24px 64px rgba(0,0,0,0.75)',
+              background: '#111'
+            }}
+          >
+            {avatarLightbox.url ? (
+              <img
+                src={avatarLightbox.url}
+                alt={avatarLightbox.username}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+            ) : (
+              <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: '52px', fontWeight: 700 }}>
+                {(avatarLightbox.username || 'U')[0].toUpperCase()}
+              </div>
+            )}
+          </div>
+          <div onClick={(e) => e.stopPropagation()} style={{ color: '#fff', fontWeight: 600, fontSize: '1.05rem' }}>
+            @{avatarLightbox.username}
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
