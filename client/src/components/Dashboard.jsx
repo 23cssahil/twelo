@@ -1930,6 +1930,8 @@ export default function Dashboard() {
   const [previewSafety, setPreviewSafety] = useState('safe');
   const [storyPreviewSafety, setStoryPreviewSafety] = useState('safe');
   const [previewType, setPreviewType] = useState('image');
+  const preparedChatUploadRef = useRef({ key: null, file: null });
+  const moderationCacheRef = useRef(new Map());
   const [onlineUsers, setOnlineUsers] = useState([]);
 
   // The visible "people online" number is rendered by <OnlineCounterLabel> (its own
@@ -4787,11 +4789,14 @@ const handleStoryUpload = async () => {
       }, 'image/jpeg', 0.95);
     });
   };
-  const compressImage = (file) => {
+  const compressImage = (file, opts = {}) => {
     return new Promise((resolve, reject) => {
       const fileType = file.type || '';
+      const maxDim = opts.maxDim || 1280;
+      const quality = opts.quality || 0.72;
+      const minBytes = opts.minBytes ?? 1200000;
       // Don't compress small files or non-images (like gifs if they somehow bypass accept)
-      if (file.size < 4000000 || !fileType.startsWith('image/') || fileType === 'image/gif') {
+      if ((file.size < minBytes && !opts.forceResize) || !fileType.startsWith('image/') || fileType === 'image/gif') {
         return resolve(file);
       }
       const reader = new FileReader();
@@ -4801,8 +4806,8 @@ const handleStoryUpload = async () => {
         img.src = event.target.result;
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 1280;
-          const MAX_HEIGHT = 1280;
+          const MAX_WIDTH = maxDim;
+          const MAX_HEIGHT = maxDim;
           let width = img.width;
           let height = img.height;
 
@@ -4829,7 +4834,7 @@ const handleStoryUpload = async () => {
               lastModified: Date.now()
             });
             resolve(newFile);
-          }, 'image/jpeg', 0.7);
+          }, 'image/jpeg', quality);
         };
         img.onerror = error => reject(error);
       };
@@ -4843,11 +4848,17 @@ const handleStoryUpload = async () => {
 
       try {
         let fileToUpload = previewImage;
-        try {
-          fileToUpload = await compressImage(previewImage);
-        } catch (err) {
-          console.warn('Compression failed, falling back to original:', err);
+        const previewKey = `${previewImage.name}:${previewImage.size}:${previewImage.lastModified}`;
+        if (preparedChatUploadRef.current.key === previewKey && preparedChatUploadRef.current.file) {
+          fileToUpload = preparedChatUploadRef.current.file;
+        } else {
+          try {
+            fileToUpload = await compressImage(previewImage, { maxDim: 1280, quality: 0.75, minBytes: 900000 });
+          } catch (err) {
+            console.warn('Compression failed, falling back to original:', err);
+          }
         }
+        preparedChatUploadRef.current = { key: null, file: null };
 
         const url = await uploadFile(fileToUpload);
         setIsUploading(false);
