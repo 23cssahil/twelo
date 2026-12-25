@@ -3288,6 +3288,7 @@ app.get('/api/stories/everyone', authenticateToken, async (req, res) => {
       .limit(500)
       .lean();
 
+    console.log('[everyone-stories] fetched:', stories.length, 'query:', JSON.stringify(query));
     const hasMore = stories.length === 500;
     const nextCursor = stories.length > 0 ? stories[stories.length - 1].createdAt : null;
 

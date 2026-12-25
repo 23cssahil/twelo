@@ -2706,6 +2706,14 @@ export default function Dashboard() {
     }
   };
 
+  useEffect(() => {
+    if (activeTab === 'everyone-stories' && token) {
+      setEveryoneStoriesCursor(null);
+      setHasMoreEveryoneStories(true);
+      fetcheveryoneStories(true);
+    }
+  }, [activeTab, token]);
+
   const fetcheveryoneStories = async (reset = false) => {
     if (isLoadingEveryoneStories) return;
     setIsLoadingEveryoneStories(true);
