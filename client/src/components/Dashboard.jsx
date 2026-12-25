@@ -10335,10 +10335,6 @@ const handleStoryUpload = async () => {
             <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>@{msgToast.sender.username}</div>
             <div style={{ fontSize: '0.82rem', fontWeight: 400, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.3 }}>{msgToast.messageText}</div>
           </div>
-                <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>@{msgToast.sender.username}</div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 400, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.3 }}>{msgToast.messageText}</div>
-          </div>
                 <ChevronRight size={16} color="rgba(255,255,255,0.25)" style={{ flexShrink: 0 }} />
               </div>
             </SwipeableTopToast>
