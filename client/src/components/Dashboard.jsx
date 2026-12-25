@@ -1,3 +1,4 @@
+import RoomsHub from './RoomsHub';
 import StoryAudioTrimmer from './StoryAudioTrimmer';
 import StoryMusicModal from "./StoryMusicModal";
 import StoryMusicTrimmer from './StoryMusicTrimmer';
@@ -8857,6 +8858,7 @@ const handleStoryUpload = async () => {
 
         {/* Stars and Moon only on Home */}
         {activeTab === 'home' && (
+          <button type="button" onClick={() => setActiveTab('roomsHub')} style={{ position: 'fixed', top: 64, right: 16, zIndex: 40, padding: '5px 12px', borderRadius: 999, border: '1px solid rgba(250,200,210,0.5)', background: 'linear-gradient(135deg,#7c3aed,#ec4899)', color: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>RoomHubs</button>
           <>
             <div className="night-sky-stars" />
             <div style={{
@@ -11409,6 +11411,11 @@ const handleStoryUpload = async () => {
         </div>
       )}
 
+          {activeTab === 'roomsHub' && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 55, overflowY: 'auto' }}>
+          <RoomsHub currentUser={user} socket={socket} onBackHome={() => setActiveTab('home')} onJoinRoom={(room) => { if (socket?.connected && room?.id) socket.emit('join_custom_room', { roomId: room.id, room }); }} />
+        </div>
+      )}
     </div>
   );
 }
