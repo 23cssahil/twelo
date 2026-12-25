@@ -312,6 +312,55 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
     }
   }, [store.byId, rooms, userId, socket]);
 
+  
+  /* ROOMS_HUB_SYNC_FIX */
+  useEffect(() => {
+    if (!activeRoomId) return;
+    let cancelled = false;
+
+    const loadHistory = async () => {
+      try {
+        const res = await fetch(`/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.messages || []);
+        if (cancelled) return;
+        if (typeof setMessagesByRoom === 'function') {
+          setMessagesByRoom((prev) => {
+            const existing = Array.isArray(prev?.[activeRoomId]) ? prev[activeRoomId] : [];
+            const merged = typeof dedupeRoomMessages === 'function'
+              ? dedupeRoomMessages([...existing, ...list])
+              : [...existing, ...list];
+            return { ...(prev || {}), [activeRoomId]: merged };
+          });
+        }
+      } catch (_) {}
+    };
+
+    loadHistory();
+
+    if (socket) {
+      const rejoin = () => {
+        if (!userId) return;
+        socket.emit('join_custom_room', {
+          roomId: activeRoomId,
+          userId,
+          passcode: (typeof unlockInputs !== 'undefined' && unlockInputs?.[activeRoomId]) || '',
+        });
+      };
+      if (socket.connected) rejoin();
+      socket.on('connect', rejoin);
+      return () => {
+        cancelled = true;
+        socket.off('connect', rejoin);
+      };
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeRoomId, socket, userId]);
+
   const handleCreateRoom = (e) => {
     e.preventDefault();
     if (!userId) {
