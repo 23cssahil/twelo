@@ -332,6 +332,98 @@ const InterstitialAd = ({ onClose }) => {
   );
 };
 
+function SwipeableTopToast({ children, onDismiss, onOpen, duration = 2000 }) {
+  const ref = React.useRef(null);
+  const st = React.useRef({ active: false, startX: 0, startT: 0, dx: 0, moved: false, done: false });
+  const timer = React.useRef(null);
+
+  const dismiss = (dir = 1) => {
+    if (st.current.done) return;
+    st.current.done = true;
+    clearTimeout(timer.current);
+    const el = ref.current;
+    if (el) {
+      el.style.animation = "none";
+      el.style.transition = "transform 100ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 100ms linear";
+      el.style.transform = `translate3d(${dir * 120}%, 0, 0)`;
+      el.style.opacity = "0";
+    }
+    setTimeout(() => onDismiss?.(), 105);
+  };
+
+  React.useEffect(() => {
+    st.current.done = false;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (!st.current.active && !st.current.done) dismiss(1);
+    }, duration);
+    return () => clearTimeout(timer.current);
+  }, [duration]);
+
+  const onPointerDown = (e) => {
+    clearTimeout(timer.current);
+    st.current = { active: true, startX: e.clientX, startT: performance.now(), dx: 0, moved: false, done: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (ref.current) {
+      ref.current.style.animation = "none";
+      ref.current.style.transition = "none";
+    }
+  };
+
+  const onPointerMove = (e) => {
+    const s = st.current;
+    if (!s.active || s.done) return;
+    const dx = e.clientX - s.startX;
+    s.dx = dx;
+    if (Math.abs(dx) > 6) s.moved = true;
+    if (ref.current) {
+      ref.current.style.transform = `translate3d(${dx}px, 0, 0)`;
+      ref.current.style.opacity = String(Math.max(0.15, 1 - Math.abs(dx) / 180));
+    }
+  };
+
+  const finish = () => {
+    const s = st.current;
+    if (!s.active || s.done) return;
+    s.active = false;
+    const vel = s.dx / Math.max(1, performance.now() - s.startT);
+    if (Math.abs(s.dx) > 48 || Math.abs(vel) > 0.4) {
+      dismiss((s.dx || vel) >= 0 ? 1 : -1);
+      return;
+    }
+    if (ref.current) {
+      ref.current.style.transition = "transform 120ms ease-out, opacity 120ms ease-out";
+      ref.current.style.transform = "translate3d(0, 0, 0)";
+      ref.current.style.opacity = "1";
+    }
+    timer.current = setTimeout(() => {
+      if (!st.current.active && !st.current.done) dismiss(1);
+    }, 1200);
+  };
+
+  return (
+    <div
+      ref={ref}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!st.current.moved) onOpen?.();
+      }}
+      style={{
+        touchAction: "pan-y",
+        userSelect: "none",
+        WebkitUserSelect: "none",
+        willChange: "transform, opacity",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 const StorySlide = ({
   group, groupIdx, isActiveSlide, 
   currentStoryIndex, setCurrentStoryIndex,
@@ -10173,13 +10265,18 @@ const handleStoryUpload = async () => {
 
       {/* Rich Message Incoming Toast */}
       {msgToast.show && msgToast.sender && (
-        <div
-          onClick={() => {
+        <SwipeableTopToast
+          key={msgToast.messageId || msgToast.messageText || msgToast.sender._id}
+          duration={2000}
+          onDismiss={() => setMsgToast(prev => ({ ...prev, show: false }))}
+          onOpen={() => {
             if (msgToast.senderId) {
               startChatWithUser({ _id: msgToast.senderId, username: msgToast.sender.username, avatarUrl: msgToast.sender.avatarUrl });
             }
             setMsgToast(prev => ({ ...prev, show: false }));
           }}
+        >
+          <div
           style={{
             position: 'fixed',
             top: 'max(12px, calc(env(safe-area-inset-top, 0px) + 10px))',
@@ -10221,6 +10318,7 @@ const handleStoryUpload = async () => {
             }
           `}</style>
         </div>
+        </SwipeableTopToast>
       )}
 
       
