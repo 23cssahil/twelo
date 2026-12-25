@@ -975,7 +975,16 @@ const activeTypingLabel = useMemo(() => {
         <RoomMusicPlayer
               roomId={activeRoomId}
               socket={socket}
-              isHost={Boolean(   isOwner(activeRoom) ||   (userId && activeRoom && [     activeRoom.hostId,     activeRoom.creatorId,     activeRoom.createdBy,     activeRoom.ownerId,     activeRoom.host?.id,     activeRoom.host?._id,     activeRoom.creator?.id,     activeRoom.creator?._id,   ].some((v) => v != null && String(v).trim().toLowerCase() === String(userId).trim().toLowerCase())) ||   (myHostedRoom && activeRoomId && String(myHostedRoom.id) === String(activeRoomId)) )}
+              isHost={Boolean(
+  owner ||
+  isOwner(activeRoom) ||
+  (hostedRoomId && activeRoomId && String(hostedRoomId) === String(activeRoomId)) ||
+  (myHostedRoom && activeRoomId && String(myHostedRoom.id || myHostedRoom._id || "") === String(activeRoomId)) ||
+  (userId && activeRoom && [
+    activeRoom.hostId, activeRoom.creatorId, activeRoom.createdBy, activeRoom.ownerId, activeRoom.userId,
+    activeRoom.host?.id, activeRoom.host?._id, activeRoom.creator?.id, activeRoom.creator?._id,
+  ].some((v) => v != null && String(v).trim().toLowerCase() === String(userId).trim().toLowerCase()))
+)}
               currentUserName={currentUser?.username || currentUser?.name || 'Host'}
               musicState={musicByRoom[String(activeRoomId)] || null}
             />

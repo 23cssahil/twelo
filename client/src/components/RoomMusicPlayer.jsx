@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 function extractYouTubeId(url = '') {
   const s = String(url || '').trim();
@@ -17,6 +17,8 @@ export default function RoomMusicPlayer({
   const [urlInput, setUrlInput] = useState('');
   const [muted, setMuted] = useState(true);
   const [showQueue, setShowQueue] = useState(false);
+  const [localTrack, setLocalTrack] = useState(null);
+  const fileInputRef = useRef(null);
 
   const current = musicState?.current || null;
   const queue = Array.isArray(musicState?.queue) ? musicState.queue : [];
@@ -34,8 +36,14 @@ export default function RoomMusicPlayer({
     socket.emit('get_room_music', { roomId: String(roomId) });
   }, [socket, roomId]);
 
+  useEffect(() => {
+    return () => {
+      if (localTrack?.url) URL.revokeObjectURL(localTrack.url);
+    };
+  }, [localTrack]);
+
   const emitAction = (payload) => {
-    if (!socket || !roomId || !isHost) return;
+    if (!socket || !roomId) return;
     socket.emit('room_music_action', { roomId: String(roomId), ...payload });
   };
 
@@ -51,6 +59,15 @@ export default function RoomMusicPlayer({
       playNow,
     });
     setUrlInput('');
+  };
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (localTrack?.url) URL.revokeObjectURL(localTrack.url);
+    const objectUrl = URL.createObjectURL(file);
+    setLocalTrack({ name: file.name, url: objectUrl });
+    e.target.value = '';
   };
 
   const embedSrc = current
@@ -71,7 +88,7 @@ export default function RoomMusicPlayer({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {current ? `🎵 ${current.title}` : '🎵 Room Music'}
+          {current ? `🎵 ${current.title}` : localTrack ? `🎧 ${localTrack.name} (Local)` : '🎵 Room Music'}
           {queue.length > 0 && (
             <span style={{ marginLeft: 6, opacity: 0.75, fontWeight: 400 }}>
               ({queue.length} in queue)
@@ -125,15 +142,20 @@ export default function RoomMusicPlayer({
         </div>
       )}
 
+      {!current && localTrack?.url && (
+        <audio controls autoPlay src={localTrack.url} style={{ width: '100%', marginTop: 8 }} />
+      )}
+
       {isHost && (
         <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <input
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               placeholder="YouTube link paste karo..."
               style={{
                 flex: 1,
+                minWidth: 160,
                 padding: '6px 8px',
                 borderRadius: 8,
                 border: '1px solid rgba(255,255,255,0.16)',
@@ -144,31 +166,31 @@ export default function RoomMusicPlayer({
             <button
               type="button"
               onClick={() => handleAdd(false)}
-              style={{
-                padding: '6px 10px',
-                borderRadius: 8,
-                border: 0,
-                background: '#7c3aed',
-                color: '#fff',
-                cursor: 'pointer',
-              }}
+              style={{ padding: '6px 10px', borderRadius: 8, border: 0, background: '#7c3aed', color: '#fff', cursor: 'pointer' }}
             >
               + Queue
             </button>
             <button
               type="button"
               onClick={() => handleAdd(true)}
-              style={{
-                padding: '6px 10px',
-                borderRadius: 8,
-                border: 0,
-                background: '#ec4899',
-                color: '#fff',
-                cursor: 'pointer',
-              }}
+              style={{ padding: '6px 10px', borderRadius: 8, border: 0, background: '#ec4899', color: '#fff', cursor: 'pointer' }}
             >
               Play
             </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.08)', color: '#fff', cursor: 'pointer' }}
+            >
+              Upload MP3
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*"
+              onChange={handleFileUpload}
+              style={{ display: 'none' }}
+            />
           </div>
           {current && (
             <div style={{ display: 'flex', gap: 6 }}>
