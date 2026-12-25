@@ -246,6 +246,35 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
     };
   }, [socket, userId, activeRoomId]);
 
+  
+  useEffect(() => {
+    if (typeof window === 'undefined' || !userId) return;
+    const params = new URLSearchParams(window.location.search);
+    const urlRoomId = params.get('room');
+    const urlCode = params.get('code') || '';
+    if (!urlRoomId && !urlCode) return;
+
+    const target =
+      (urlRoomId && store.byId[urlRoomId]) ||
+      rooms.find((r) => urlCode && String(r.inviteCode).toUpperCase() === urlCode.toUpperCase());
+
+    if (target) {
+      if (urlCode) {
+        setUnlockInputs((prev) => ({ ...prev, [target.id]: urlCode }));
+      }
+      setActiveRoomId(target.id);
+      if (socket?.connected) {
+        socket.emit('join_custom_room', {
+          roomId: target.id,
+          userId,
+          passcode: urlCode,
+          room: target,
+        });
+      }
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [store.byId, rooms, userId, socket]);
+
   const handleCreateRoom = (e) => {
     e.preventDefault();
     if (!userId) {
