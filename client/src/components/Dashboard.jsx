@@ -1929,6 +1929,7 @@ export default function Dashboard() {
   const [showNudityWarning, setShowNudityWarning] = useState(false);
   const [previewSafety, setPreviewSafety] = useState('safe');
   const [storyPreviewSafety, setStoryPreviewSafety] = useState('safe');
+  const [previewType, setPreviewType] = useState('image');
   const [onlineUsers, setOnlineUsers] = useState([]);
 
   // The visible "people online" number is rendered by <OnlineCounterLabel> (its own
