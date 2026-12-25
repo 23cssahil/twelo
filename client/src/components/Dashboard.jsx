@@ -2851,6 +2851,11 @@ export default function Dashboard() {
           }
         }
         
+        // Skip backend view tracking for ad/mock stories
+        if (currentStory.isAd || !/^[a-fd]{24}$/i.test(String(currentStory._id || ''))) {
+          return;
+        }
+
         // Fire API call
         fetch(`${API_URL}/api/stories/${currentStory._id}/view`, {
           method: 'POST',

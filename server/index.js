@@ -3017,6 +3017,9 @@ app.post('/api/stories/:id/view', authenticateToken, async (req, res) => {
   try {
     const currentUserId = req.user.userId;
     const storyId = req.params.id;
+    if (!mongoose.Types.ObjectId.isValid(storyId)) {
+      return res.status(400).json({ message: 'Invalid story ID' });
+    }
     const story = await Story.findById(storyId);
     if (!story) return res.status(404).json({ message: 'Story not found' });
     
