@@ -5,6 +5,7 @@ import ShayariStudio from "./ShayariStudio";
 import AdBanner from "./AdBanner";
 import { initNativePush, isNativeApp, enableNativePush, disableNativePush, getNativePushStatus, openNativeAppSettings, PENDING_PUSH_URL_KEY } from '../nativePush';
 import { getVapidPublicKey, urlBase64ToUint8Array } from '../utils/pushKeys';
+import { renderMessageText } from '../utils/linkify';
 import React, { useState, useEffect, useContext, useRef, useMemo, useCallback, useLayoutEffect, Suspense } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import CommentsModal from './CommentsModal';
@@ -6603,7 +6604,7 @@ const handleStoryUpload = async () => {
                 {anonymousMessages.map((msg) => (
                   <div key={msg._id} className={`msg-wrapper ${msg.isSystem ? 'system' : (msg.isMine ? 'sent' : 'received')}`}>
                     <div className={`msg-bubble ${msg.isSystem ? 'system-bubble' : ''}`} style={msg.isSystem ? { background: 'transparent', color: 'var(--text-secondary)', textAlign: 'center', width: '100%', fontStyle: 'italic', fontSize: '0.82rem' } : {}}>
-                      <div>{msg.message}</div>
+                      <div>{renderMessageText(msg.message)}</div>
                       {!msg.isSystem && msg.createdAt && (
                         <span className="msg-time">{new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       )}
@@ -7988,7 +7989,7 @@ const handleStoryUpload = async () => {
                             }}>
                               <div className="reply-preview">
                                 <span className="reply-sender">{msg.replyTo.senderName}</span>
-                                <p>{msg.replyTo.messageText || (msg.replyTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</p>
+                                <p>{msg.replyTo.messageText ? renderMessageText(msg.replyTo.messageText) : (msg.replyTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</p>
                               </div>
                             </div>
                           )}
@@ -8080,7 +8081,7 @@ const handleStoryUpload = async () => {
                                   </div>
                                 );
                               }
-                              return msg.message;
+                              return renderMessageText(msg.message);
                             })()}
                           </p>
                           </div>
