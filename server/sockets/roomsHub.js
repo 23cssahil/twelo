@@ -37,6 +37,26 @@ async function broadcastRooms(io) {
 
 function registerRoomsHub(io, app) {
   if (app) {
+        app.get('/api/rooms-hub/:roomId/messages', async (req, res) => {
+      try {
+        const roomId = String(req.params.roomId || '').trim();
+        if (!roomId) return res.json({ messages: [] });
+        const history = await RoomMessage.find({ roomId }).sort({ createdAt: 1 }).limit(150).lean();
+        res.json({
+          messages: history.map((m) => ({
+            id: String(m._id),
+            roomId: m.roomId,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            text: m.text,
+            createdAt: m.createdAt,
+          })),
+        });
+      } catch (err) {
+        res.status(500).json({ error: err.message });
+      }
+    });
+
     app.get('/api/rooms-hub', async (_req, res) => {
       try {
         const docs = await HubRoom.find({ isActive: true }).sort({ createdAt: -1 });
