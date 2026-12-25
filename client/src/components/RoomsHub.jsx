@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 const STORAGE_KEY = 'twelo_rooms_hub_v3';
 
@@ -63,15 +63,50 @@ function resolveUserId(currentUser) {
   ).trim();
 }
 
+function formatTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function renderMessageText(text, isMine) {
+  const value = String(text || '');
+  const parts = value.split(/(https?:\/\/[^\s]+|(?:www\.)?[^\s]+\.[a-z]{2,}[^\s]*)/gi);
+
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    const isLink = /^(https?:\/\/|www\.)[^\s]+$|^[a-z0-9-]+\.[a-z]{2,}[^\s]*$/i.test(part);
+    if (!isLink) return <React.Fragment key={idx}>{part}</React.Fragment>;
+    const href = /^https?:\/\//i.test(part) ? part : `https://${part}`;
+    return (
+      <a
+        key={idx}
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          color: isMine ? '#e0f2fe' : '#0d74e7',
+          textDecoration: 'underline',
+          wordBreak: 'break-all',
+        }}
+      >
+        {part}
+      </a>
+    );
+  });
+}
+
 export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }) {
   const userId = useMemo(() => resolveUserId(currentUser), [currentUser]);
   const userName = currentUser?.username || currentUser?.name || 'Member';
 
-  const [tab, setTab] = useState('live'); // 'live' | 'create'
+  const [tab, setTab] = useState('live');
   const [store, setStore] = useState(() => loadInitialStore());
   const [activeRoomId, setActiveRoomId] = useState('');
   const [messagesByRoom, setMessagesByRoom] = useState({});
   const [chatInput, setChatInput] = useState('');
+  const [showRoomMenu, setShowRoomMenu] = useState(false);
 
   const [title, setTitle] = useState('');
   const [topic, setTopic] = useState('Hangout');
@@ -86,6 +121,9 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
 
   const [unlockInputs, setUnlockInputs] = useState({});
   const [statusMsg, setStatusMsg] = useState('');
+
+  const chatEndRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const rooms = useMemo(() => storeToList(store), [store]);
   const hostedRoomId = userId ? store.byHost[userId] : '';
@@ -110,6 +148,10 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
     setEditMaxMembers(myHostedRoom.maxMembers || 8);
     setEditPasscode(myHostedRoom.passcode || '');
   }, [myHostedRoom?.id, myHostedRoom?.title, myHostedRoom?.topic, myHostedRoom?.maxMembers, myHostedRoom?.passcode]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [activeRoomId, activeMessages.length]);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,6 +218,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
       });
       if (activeRoomId === roomId) {
         setActiveRoomId('');
+        setShowRoomMenu(false);
         setStatusMsg('Host ne room close kar diya.');
       }
     };
@@ -302,7 +345,10 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
         byHost: nextByHost,
       };
     });
-    if (activeRoomId === room.id) setActiveRoomId('');
+    if (activeRoomId === room.id) {
+      setActiveRoomId('');
+      setShowRoomMenu(false);
+    }
     if (socket?.connected) {
       socket.emit('close_room', { roomId: room.id, hostId: userId });
     }
@@ -344,6 +390,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
       }
     }
     setStatusMsg('');
+    setShowRoomMenu(false);
     setActiveRoomId(room.id);
 
     if (socket?.connected) {
@@ -388,6 +435,440 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
     setChatInput('');
   };
 
+  const handleAttachPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeRoom || !userId) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      const localMsg = {
+        id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        roomId: activeRoom.id,
+        senderId: userId,
+        senderName: userName,
+        text: '',
+        imageUrl: dataUrl,
+        createdAt: new Date().toISOString(),
+      };
+      setMessagesByRoom((prev) => ({
+        ...prev,
+        [activeRoom.id]: [...(prev[activeRoom.id] || []), localMsg],
+      }));
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  if (activeRoom) {
+    const owner = isOwner(activeRoom);
+    const initials = (activeRoom.hostName || activeRoom.title || 'R').slice(0, 2).toUpperCase();
+
+    return (
+      <div
+        style={{
+          minHeight: 'calc(100vh - 64px)',
+          background: '#f1f5f9',
+          display: 'flex',
+          justifyContent: 'center',
+          padding: 0,
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: 760,
+            height: 'calc(100vh - 64px)',
+            background: '#ffffff',
+            display: 'grid',
+            gridTemplateRows: 'auto 1fr auto',
+            boxShadow: '0 8px 30px rgba(15,23,42,0.08)',
+            position: 'relative',
+          }}
+        >
+          {/* Twelo Signature Header */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              background: '#ffffff',
+              borderBottom: '1px solid #e5e7eb',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <button
+                type="button"
+                aria-label="Back to rooms"
+                onClick={() => {
+                  setActiveRoomId('');
+                  setShowRoomMenu(false);
+                }}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#0f172a',
+                  fontSize: '1.2rem',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                ←
+              </button>
+
+              <div
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, #0d74e7, #2563eb)',
+                  color: '#ffffff',
+                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {initials}
+              </div>
+
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontWeight: 700,
+                    fontSize: '0.98rem',
+                    color: '#0f172a',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {activeRoom.title}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#16a34a', fontWeight: 600 }}>
+                  Active now · @{activeRoom.hostName} · {activeRoom.inviteCode}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#0f172a' }}>
+              <button
+                type="button"
+                title="Share invite"
+                onClick={() => handleShareRoom(activeRoom)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: '#f1f5f9',
+                  color: '#0f172a',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                }}
+              >
+                ↗
+              </button>
+              <button
+                type="button"
+                title="Room options"
+                onClick={() => setShowRoomMenu((prev) => !prev)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: '#f1f5f9',
+                  color: '#0f172a',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  fontSize: '1.1rem',
+                }}
+              >
+                ⋮
+              </button>
+            </div>
+          </div>
+
+          {showRoomMenu && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 62,
+                right: 14,
+                zIndex: 20,
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: 14,
+                boxShadow: '0 10px 25px rgba(15,23,42,0.14)',
+                padding: 8,
+                display: 'grid',
+                gap: 4,
+                minWidth: 185,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  handleShareRoom(activeRoom);
+                  setShowRoomMenu(false);
+                }}
+                style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#0f172a' }}
+              >
+                Share Invite ({activeRoom.inviteCode})
+              </button>
+              {owner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleToggleLock(activeRoom);
+                      setShowRoomMenu(false);
+                    }}
+                    style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#0f172a' }}
+                  >
+                    {activeRoom.locked ? 'Unlock Room' : 'Lock Room'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCloseRoom(activeRoom)}
+                    style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#dc2626', fontWeight: 600 }}
+                  >
+                    Close Room
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveRoomId('');
+                  setShowRoomMenu(false);
+                }}
+                style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#475569' }}
+              >
+                Leave Room
+              </button>
+            </div>
+          )}
+
+          {/* Messages Area */}
+          <div
+            style={{
+              padding: '16px 14px',
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              background: '#ffffff',
+            }}
+          >
+            {statusMsg && (
+              <div
+                style={{
+                  alignSelf: 'center',
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  background: '#eff6ff',
+                  color: '#1d4ed8',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                }}
+              >
+                {statusMsg}
+              </div>
+            )}
+
+            {activeMessages.length === 0 ? (
+              <div style={{ color: '#64748b', textAlign: 'center', marginTop: 36, fontSize: '0.9rem' }}>
+                No messages yet in <strong>{activeRoom.title}</strong>. Say hi!
+              </div>
+            ) : (
+              activeMessages.map((msg) => {
+                const mine = String(msg.senderId) === userId;
+                const timeStr = formatTime(msg.createdAt);
+                return (
+                  <div
+                    key={msg.id}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: mine ? 'flex-end' : 'flex-start',
+                      gap: 3,
+                    }}
+                  >
+                    {!mine && (
+                      <div style={{ fontSize: '0.72rem', color: '#64748b', paddingLeft: 6, fontWeight: 600 }}>
+                        @{msg.senderName}
+                      </div>
+                    )}
+                    <div
+                      style={{
+                        maxWidth: '76%',
+                        padding: msg.imageUrl ? 6 : '10px 15px',
+                        borderRadius: mine ? '20px 20px 6px 20px' : '20px 20px 20px 6px',
+                        background: mine ? '#0d74e7' : '#eef1f5',
+                        color: mine ? '#ffffff' : '#0f172a',
+                        fontSize: '0.95rem',
+                        lineHeight: 1.38,
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {msg.imageUrl && (
+                        <img
+                          src={msg.imageUrl}
+                          alt="attachment"
+                          style={{ maxWidth: 240, borderRadius: 14, display: 'block', marginBottom: msg.text ? 6 : 0 }}
+                        />
+                      )}
+                      {msg.text && renderMessageText(msg.text, mine)}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '0.72rem',
+                        color: '#64748b',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingInline: 4,
+                      }}
+                    >
+                      <span>{timeStr}</span>
+                      {mine && <span style={{ color: '#0d74e7', fontWeight: 700 }}>✓✓</span>}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+            <div ref={chatEndRef} />
+          </div>
+
+          {/* Twelo Signature Pill Composer */}
+          <form
+            onSubmit={handleSendMessage}
+            style={{
+              padding: '10px 12px 14px',
+              background: '#ffffff',
+              borderTop: '1px solid #f1f5f9',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAttachPhoto}
+              style={{ display: 'none' }}
+            />
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                background: '#d6d9de',
+                borderRadius: 999,
+                padding: '6px 10px 6px 14px',
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Camera"
+                onClick={() => fileInputRef.current?.click()}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: '#9ca3af',
+                  color: '#111827',
+                  cursor: 'pointer',
+                  fontSize: '0.95rem',
+                }}
+              >
+                📷
+              </button>
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Message..."
+                style={{
+                  flex: 1,
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  color: '#0f172a',
+                  fontSize: '0.96rem',
+                }}
+              />
+              <button
+                type="button"
+                aria-label="Gallery"
+                onClick={() => fileInputRef.current?.click()}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: '#9ca3af',
+                  color: '#111827',
+                  cursor: 'pointer',
+                  fontSize: '0.9rem',
+                }}
+              >
+                🖼
+              </button>
+              {chatInput.trim() ? (
+                <button
+                  type="submit"
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: 999,
+                    border: 'none',
+                    background: '#0d74e7',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  Send
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Voice"
+                  onClick={() => setStatusMsg('Voice note room chat mein jald aayega.')}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    border: 'none',
+                    background: '#9ca3af',
+                    color: '#111827',
+                    cursor: 'pointer',
+                    fontSize: '0.95rem',
+                  }}
+                >
+                  🎤
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
@@ -413,7 +894,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
                 padding: '7px 14px',
                 borderRadius: 999,
                 border: '1px solid rgba(255,255,255,0.2)',
-                background: !activeRoom && tab === 'live' ? 'linear-gradient(135deg,#7c3aed,#ec4899)' : 'rgba(15,23,42,0.7)',
+                background: tab === 'live' ? 'linear-gradient(135deg,#7c3aed,#ec4899)' : 'rgba(15,23,42,0.7)',
                 color: '#fff',
                 cursor: 'pointer',
                 fontWeight: 700,
@@ -429,7 +910,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
                 padding: '7px 14px',
                 borderRadius: 999,
                 border: '1px solid rgba(255,255,255,0.2)',
-                background: !activeRoom && tab === 'create' ? 'linear-gradient(135deg,#7c3aed,#ec4899)' : 'rgba(15,23,42,0.7)',
+                background: tab === 'create' ? 'linear-gradient(135deg,#7c3aed,#ec4899)' : 'rgba(15,23,42,0.7)',
                 color: '#fff',
                 cursor: userId ? 'pointer' : 'not-allowed',
                 opacity: userId ? 1 : 0.5,
@@ -454,218 +935,148 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
           </div>
         )}
 
-        {activeRoom ? (
-          <div style={{ display: 'grid', gridTemplateRows: 'auto 1fr auto', height: '72vh', borderRadius: 18, overflow: 'hidden', background: 'rgba(15,23,42,0.88)', border: '1px solid rgba(255,255,255,0.14)' }}>
-            <div style={{ padding: '12px 16px', background: 'rgba(30,41,59,0.9)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        {myHostedRoom && (
+          <form
+            onSubmit={handleSaveHostSettings}
+            style={{ padding: 14, borderRadius: 16, background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(236,72,153,0.45)', display: 'grid', gap: 10 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div>
-                <div style={{ fontWeight: 700 }}>{activeRoom.title} · Code: {activeRoom.inviteCode}</div>
-                <div style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
-                  Host: {activeRoom.hostName} {isOwner(activeRoom) ? '(You)' : ''} · {activeRoom.locked ? 'Locked' : 'Open'}
+                <div style={{ fontWeight: 700 }}>
+                  Your Live Room: {myHostedRoom.title} · Code: {myHostedRoom.inviteCode}
+                </div>
+                <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+                  Host ID: {myHostedRoom.hostId} · {myHostedRoom.locked ? 'Locked' : 'Open'} · {myHostedRoom.membersCount}/{myHostedRoom.maxMembers}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" onClick={() => handleShareRoom(activeRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer' }}>
-                  Share
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => handleJoin(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0d74e7', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                  Open Chat
                 </button>
-                {isOwner(activeRoom) && (
-                  <button type="button" onClick={() => handleToggleLock(activeRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#7c3aed', color: '#fff', cursor: 'pointer' }}>
-                    {activeRoom.locked ? 'Unlock' : 'Lock'}
-                  </button>
-                )}
-                <button type="button" onClick={() => setActiveRoomId('')} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#334155', color: '#fff', cursor: 'pointer' }}>
-                  Leave Room
+                <button type="button" onClick={() => handleShareRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                  Share Room
+                </button>
+                <button type="button" onClick={() => handleToggleLock(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#7c3aed', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                  {myHostedRoom.locked ? 'Unlock' : 'Lock'}
+                </button>
+                <button type="button" onClick={() => handleCloseRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#e11d48', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+                  Close Room
                 </button>
               </div>
             </div>
 
-            <div style={{ padding: 16, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {activeMessages.length === 0 ? (
-                <div style={{ color: '#94a3b8', textAlign: 'center', marginTop: 24 }}>
-                  Room chat shuru karo — sab users apni ID se yahan chat kar sakte hain.
-                </div>
-              ) : (
-                activeMessages.map((msg) => {
-                  const mine = String(msg.senderId) === userId;
-                  return (
-                    <div
-                      key={msg.id}
-                      style={{
-                        alignSelf: mine ? 'flex-end' : 'flex-start',
-                        maxWidth: '75%',
-                        padding: '10px 14px',
-                        borderRadius: mine ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-                        background: mine ? 'linear-gradient(135deg,#7c3aed,#ec4899)' : 'rgba(30,41,59,0.95)',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.72rem', opacity: 0.85, marginBottom: 3 }}>
-                        {msg.senderName} · {String(msg.senderId).slice(-6)}
-                      </div>
-                      <div style={{ fontSize: '0.94rem', wordBreak: 'break-word' }}>{msg.text}</div>
-                    </div>
-                  );
-                })
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+              <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Room title" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
+              <input value={editTopic} onChange={(e) => setEditTopic(e.target.value)} placeholder="Topic" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
+              <input type="number" min={2} max={50} value={editMaxMembers} onChange={(e) => setEditMaxMembers(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
+              {myHostedRoom.locked && (
+                <input value={editPasscode} onChange={(e) => setEditPasscode(e.target.value)} placeholder="Passcode" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
               )}
-            </div>
-
-            <form onSubmit={handleSendMessage} style={{ display: 'flex', gap: 8, padding: 12, background: 'rgba(15,23,42,0.95)', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-              <input
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Type a message..."
-                style={{ flex: 1, padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
-              />
-              <button type="submit" style={{ padding: '10px 18px', borderRadius: 999, border: 'none', background: 'linear-gradient(135deg,#7c3aed,#ec4899)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
-                Send
+              <button type="submit" style={{ padding: '8px 12px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>
+                Save Changes
               </button>
-            </form>
-          </div>
+            </div>
+          </form>
+        )}
+
+        {tab === 'create' ? (
+          <form onSubmit={handleCreateRoom} style={{ display: 'grid', gap: 12, padding: 18, borderRadius: 18, background: 'rgba(15,23,42,0.72)', border: '1px solid rgba(255,255,255,0.12)' }}>
+            <div style={{ fontSize: '0.84rem', color: '#cbd5e1' }}>
+              Host ID bound to your account: <strong>{userId}</strong> ({userName})
+            </div>
+            <input
+              type="text"
+              placeholder="Room title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
+            />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+              <input
+                type="text"
+                placeholder="Topic"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
+              />
+              <input
+                type="number"
+                min={2}
+                max={50}
+                value={maxMembers}
+                onChange={(e) => setMaxMembers(e.target.value)}
+                style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
+              />
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
+              <input type="checkbox" checked={isLocked} onChange={(e) => setIsLocked(e.target.checked)} />
+              Lock room with passcode
+            </label>
+            {isLocked && (
+              <input
+                type="password"
+                placeholder="Room passcode"
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                required
+                style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
+              />
+            )}
+            <button type="submit" style={{ padding: '10px 16px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg,#7c3aed,#ec4899)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+              Create & Add to Live Rooms
+            </button>
+          </form>
         ) : (
-          <>
-            {myHostedRoom && (
-              <form
-                onSubmit={handleSaveHostSettings}
-                style={{ padding: 14, borderRadius: 16, background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(236,72,153,0.45)', display: 'grid', gap: 10 }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>
-                      Your Live Room: {myHostedRoom.title} · Code: {myHostedRoom.inviteCode}
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
-                      Host ID: {myHostedRoom.hostId} · {myHostedRoom.locked ? 'Locked' : 'Open'} · {myHostedRoom.membersCount}/{myHostedRoom.maxMembers}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => handleJoin(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#16a34a', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                      Open Chat
-                    </button>
-                    <button type="button" onClick={() => handleShareRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#0ea5e9', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                      Share Room
-                    </button>
-                    <button type="button" onClick={() => handleToggleLock(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#7c3aed', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                      {myHostedRoom.locked ? 'Unlock' : 'Lock'}
-                    </button>
-                    <button type="button" onClick={() => handleCloseRoom(myHostedRoom)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#e11d48', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                      Close Room
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Room title" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-                  <input value={editTopic} onChange={(e) => setEditTopic(e.target.value)} placeholder="Topic" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-                  <input type="number" min={2} max={50} value={editMaxMembers} onChange={(e) => setEditMaxMembers(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-                  {myHostedRoom.locked && (
-                    <input value={editPasscode} onChange={(e) => setEditPasscode(e.target.value)} placeholder="Passcode" style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }} />
-                  )}
-                  <button type="submit" style={{ padding: '8px 12px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>
-                    Save Changes
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {tab === 'create' ? (
-              <form onSubmit={handleCreateRoom} style={{ display: 'grid', gap: 12, padding: 18, borderRadius: 18, background: 'rgba(15,23,42,0.72)', border: '1px solid rgba(255,255,255,0.12)' }}>
-                <div style={{ fontSize: '0.84rem', color: '#cbd5e1' }}>
-                  Host ID bound to your account: <strong>{userId}</strong> ({userName})
-                </div>
-                <input
-                  type="text"
-                  placeholder="Room title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                  style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
-                />
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-                  <input
-                    type="text"
-                    placeholder="Topic"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
-                  />
-                  <input
-                    type="number"
-                    min={2}
-                    max={50}
-                    value={maxMembers}
-                    onChange={(e) => setMaxMembers(e.target.value)}
-                    style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
-                  />
-                </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
-                  <input type="checkbox" checked={isLocked} onChange={(e) => setIsLocked(e.target.checked)} />
-                  Lock room with passcode
-                </label>
-                {isLocked && (
-                  <input
-                    type="password"
-                    placeholder="Room passcode"
-                    value={passcode}
-                    onChange={(e) => setPasscode(e.target.value)}
-                    required
-                    style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
-                  />
-                )}
-                <button type="submit" style={{ padding: '10px 16px', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg,#7c3aed,#ec4899)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
-                  Create & Add to Live Rooms
-                </button>
-              </form>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
-                {rooms.length === 0 ? (
-                  <div style={{ padding: 20, borderRadius: 16, background: 'rgba(15,23,42,0.6)', color: '#94a3b8' }}>
-                    Abhi koi live room nahi hai. Create Room se apni ID se room banao.
-                  </div>
-                ) : (
-                  rooms.map((room) => {
-                    const owner = isOwner(room);
-                    return (
-                      <div key={room.id} style={{ padding: 14, borderRadius: 16, background: 'rgba(15,23,42,0.78)', border: owner ? '1px solid rgba(236,72,153,0.55)' : '1px solid rgba(255,255,255,0.12)', display: 'grid', gap: 8 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                          <strong>{room.title}</strong>
-                          <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: 999, background: room.locked ? 'rgba(244,63,94,0.25)' : 'rgba(34,197,94,0.2)' }}>
-                            {room.locked ? 'Locked' : 'Open'}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-                          {room.topic} · Code: <strong>{room.inviteCode}</strong> · {room.membersCount}/{room.maxMembers}
-                        </div>
-                        <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
-                          Host: {room.hostName} {owner ? '(You)' : ''}
-                        </div>
-                        {room.locked && !owner && (
-                          <input
-                            type="password"
-                            placeholder="Passcode"
-                            value={unlockInputs[room.id] || ''}
-                            onChange={(e) => setUnlockInputs((prev) => ({ ...prev, [room.id]: e.target.value }))}
-                            style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }}
-                          />
-                        )}
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                          <button type="button" onClick={() => handleJoin(room)} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg,#7c3aed,#ec4899)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
-                            Join Chat
-                          </button>
-                          <button type="button" onClick={() => handleShareRoom(room)} style={{ padding: '8px 10px', borderRadius: 10, border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer' }}>
-                            Share
-                          </button>
-                          {owner && (
-                            <button type="button" onClick={() => handleCloseRoom(room)} style={{ padding: '8px 10px', borderRadius: 10, border: 'none', background: '#e11d48', color: '#fff', cursor: 'pointer' }}>
-                              Close
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
+            {rooms.length === 0 ? (
+              <div style={{ padding: 20, borderRadius: 16, background: 'rgba(15,23,42,0.6)', color: '#94a3b8' }}>
+                Abhi koi live room nahi hai. Create Room se apni ID se room banao.
               </div>
+            ) : (
+              rooms.map((room) => {
+                const owner = isOwner(room);
+                return (
+                  <div key={room.id} style={{ padding: 14, borderRadius: 16, background: 'rgba(15,23,42,0.78)', border: owner ? '1px solid rgba(236,72,153,0.55)' : '1px solid rgba(255,255,255,0.12)', display: 'grid', gap: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong>{room.title}</strong>
+                      <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: 999, background: room.locked ? 'rgba(244,63,94,0.25)' : 'rgba(34,197,94,0.2)' }}>
+                        {room.locked ? 'Locked' : 'Open'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
+                      {room.topic} · Code: <strong>{room.inviteCode}</strong> · {room.membersCount}/{room.maxMembers}
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
+                      Host: {room.hostName} {owner ? '(You)' : ''}
+                    </div>
+                    {room.locked && !owner && (
+                      <input
+                        type="password"
+                        placeholder="Passcode"
+                        value={unlockInputs[room.id] || ''}
+                        onChange={(e) => setUnlockInputs((prev) => ({ ...prev, [room.id]: e.target.value }))}
+                        style={{ padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.16)', background: '#0b1120', color: '#fff' }}
+                      />
+                    )}
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" onClick={() => handleJoin(room)} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, border: 'none', background: '#0d74e7', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                        Join Chat
+                      </button>
+                      <button type="button" onClick={() => handleShareRoom(room)} style={{ padding: '8px 10px', borderRadius: 10, border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer' }}>
+                        Share
+                      </button>
+                      {owner && (
+                        <button type="button" onClick={() => handleCloseRoom(room)} style={{ padding: '8px 10px', borderRadius: 10, border: 'none', background: '#e11d48', color: '#fff', cursor: 'pointer' }}>
+                          Close
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
             )}
-          </>
+          </div>
         )}
       </div>
     </div>
