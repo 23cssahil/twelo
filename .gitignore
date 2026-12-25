@@ -28,3 +28,5 @@ server/fix_likes.js
 # Web3Task interview assignment - standalone project, its own git repo.
 # Never commit this into the ERP/Twelo history.
 watch-party/
+
+twelo-main-codebase/
