@@ -811,6 +811,16 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
               activeMessages.map((msg) => {
                 const mine = String(msg.senderId) === userId;
                 const timeStr = formatTime(msg.createdAt);
+  const activeTypingLabel = useMemo(() => {
+    if (!activeRoomId) return '';
+    const map = (typingUsersByRoom && typingUsersByRoom[activeRoomId]) || {};
+    const names = Object.values(map).filter(Boolean);
+    if (!names.length) return '';
+    if (names.length === 1) return '@' + names[0] + ' typing…';
+    if (names.length === 2) return '@' + names[0] + ', @' + names[1] + ' typing…';
+    return '@' + names[0] + ' +' + (names.length - 1) + ' typing…';
+  }, [typingUsersByRoom, activeRoomId]);
+
                 return (
                   <div
                     key={msg.id}
@@ -1000,15 +1010,6 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
     );
   }
 
-  const activeTypingLabel = useMemo(() => {
-    if (!activeRoomId) return '';
-    const map = (typingUsersByRoom && typingUsersByRoom[activeRoomId]) || {};
-    const names = Object.values(map).filter(Boolean);
-    if (!names.length) return '';
-    if (names.length === 1) return '@' + names[0] + ' typing…';
-    if (names.length === 2) return '@' + names[0] + ', @' + names[1] + ' typing…';
-    return '@' + names[0] + ' +' + (names.length - 1) + ' typing…';
-  }, [typingUsersByRoom, activeRoomId]);
 
   return (
     <div
