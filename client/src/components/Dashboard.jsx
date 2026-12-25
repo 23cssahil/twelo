@@ -6718,7 +6718,7 @@ const handleStoryUpload = async () => {
                 <div className="user-names" style={{ flex: 1, marginLeft: '10px' }}>
                   <span className="user-username" style={{ color: borderLeftColor }}>@twelo <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 'normal' }}>• Official</span>{!notif.read && <span style={unreadDot} />}</span>
                   <span className="user-id" style={{ fontSize: '0.8rem', lineHeight: '1.4', wordBreak: 'break-word', whiteSpace: 'pre-wrap', color: 'var(--text-primary)', marginTop: '4px', display: 'block' }}>
-                    {notif.message.length > 100 && !expandedAlerts.has(notif._id) ? notif.message.substring(0, 100) + '...' : renderRichText(notif.message)}
+                    {renderMessageText(notif.message.length > 100 && !expandedAlerts.has(notif._id) ? notif.message.substring(0, 100) + '...' : notif.message, '#ef4444')}
                   </span>
                   {notif.message.length > 100 && (
                     <button

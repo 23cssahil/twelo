@@ -2,7 +2,7 @@
 
 const URL_REGEX = /((?:https?:\/\/|www\.)[^\s<]+[^\s<.,!?;:'")\]}])/gi;
 
-export function renderMessageText(text) {
+export function renderMessageText(text, linkColor = "#60a5fa") {
   if (typeof text !== "string" || !text) return text;
 
   const parts = text.split(URL_REGEX);
@@ -32,9 +32,10 @@ export function renderMessageText(text) {
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
         style={{
-          color: "#60a5fa",
+          color: linkColor,
           textDecoration: "underline",
           wordBreak: "break-word",
+          fontWeight: 600,
         }}
       >
         {part}
