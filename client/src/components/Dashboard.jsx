@@ -3178,20 +3178,18 @@ export default function Dashboard() {
           }
         } else {
           // Message from someone else (not in active chat) - update unread
-          if (pushNotifEnabledRef.current) {
-            if (notifSoundEnabledRef.current) {
-              try {
-                const audio = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
-                audio.play()?.catch(e => console.log('Audio blocked', e));
-              } catch (e) {}
-            }
-            if (notifPopEnabledRef.current) {
-              showMsgToast(
-                { username: msg.senderUsername || 'Someone', avatarUrl: msg.senderAvatarUrl || '' },
-                msg.messageType === 'text' ? msg.message : `Sent a ${msg.messageType || 'file'}`,
-                msg.sender
-              );
-            }
+          if (pushNotifEnabledRef.current && notifSoundEnabledRef.current) {
+            try {
+              const audio = new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');
+              audio.play()?.catch(e => console.log('Audio blocked', e));
+            } catch (e) {}
+          }
+          if (notifPopEnabledRef.current) {
+            showMsgToast(
+              { username: msg.senderUsername || 'Someone', avatarUrl: msg.senderAvatarUrl || '' },
+              msg.messageType === 'text' ? msg.message : `Sent a ${msg.messageType || 'file'}`,
+              msg.sender
+            );
           }
           setUnreadMessages(prev => ({...prev, [msg.sender]: (prev[msg.sender] || 0) + 1}));
         }
