@@ -1062,7 +1062,13 @@ export default function Dashboard() {
   const avatarImgRef = useRef(null);
   const avatarFileInputRef = useRef(null);
 
-  const [activeTab, _setActiveTab] = useState('home');
+  const [activeTab, _setActiveTab] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('room') || p.get('code')) return 'roomsHub';
+    }
+    return 'home';
+  });
 
   
 
