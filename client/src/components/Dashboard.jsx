@@ -7495,11 +7495,25 @@ const handleStoryUpload = async () => {
                         className="user-avatar-small" 
                         style={{ width: '58px', height: '58px', minWidth: '58px', background: ringBackground, padding: hasRing ? '3px' : '0', borderRadius: '50%', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
                         onClick={(e) => {
-                          // Tap the avatar: open their story if they have one, otherwise open
-                          // their profile so the profile picture is viewable. Row body opens chat.
                           e.stopPropagation();
-                          if (chatUserStoryGroup) openStoryByUserId(chatUser._id);
-                          else viewPublicProfile(chatUser._id);
+                          if (hasRing && chatUserStoryGroup) {
+                            const targetGroupIdx = groupedStories.findIndex(
+                              g => String(g.user?._id || g._id) === String(chatUser._id)
+                            );
+                            if (targetGroupIdx !== -1) {
+                              openStoryViewer('grouped', targetGroupIdx, 0);
+                              return;
+                            }
+                          }
+                          if (typeof openAvatarOrStory === 'function') {
+                            openAvatarOrStory(e, chatUser, false);
+                          } else {
+                            setAvatarLightbox({
+                              url: chatUser.avatarUrl || chatUser.avatar || '',
+                              username: chatUser.username || 'User',
+                              user: chatUser
+                            });
+                          }
                         }}
                       >
                         <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', border: hasRing ? '2px solid #050505' : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--insta-gradient)' }}>
