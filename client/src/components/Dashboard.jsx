@@ -5209,6 +5209,45 @@ const handleStoryUpload = async () => {
     });
   };
 
+  const mentionMatch = useMemo(() => {
+    if (typeof newMessage !== "string") return null;
+    const m = newMessage.match(/(?:^|\s)@([A-Za-z0-9_.-]{0,30})$/);
+    return m ? m[1].toLowerCase() : null;
+  }, [newMessage]);
+
+  const mentionCandidates = useMemo(() => {
+    if (mentionMatch === null) return [];
+    const pool = Array.isArray(userConnections) ? userConnections : [];
+    return pool
+      .filter((u) => {
+        const uname = (u?.username || u?.name || "").toLowerCase();
+        return uname && uname.includes(mentionMatch);
+      })
+      .slice(0, 6);
+  }, [mentionMatch, userConnections]);
+
+  const handleSelectMention = useCallback((username) => {
+    if (!username) return;
+    setNewMessage((prev) => {
+      const replaced = prev.replace(/(?:^|\s)@[A-Za-z0-9_.-]{0,30}$/, (full) => {
+        const leadingSpace = full.startsWith(" ") || full.startsWith("\n") ? full[0] : "";
+        return `${leadingSpace}@${username} `;
+      });
+      return replaced === prev ? `${prev}@${username} ` : replaced;
+    });
+  }, []);
+
+  const handleMentionClick = useCallback((username) => {
+    if (!username) return;
+    const target = (Array.isArray(userConnections) ? userConnections : []).find(
+      (u) => (u?.username || "").toLowerCase() === username.toLowerCase()
+    );
+    const targetId = target?._id || target?.id;
+    if (targetId && typeof openChatById === "function") {
+      openChatById(targetId);
+    }
+  }, [userConnections]);
+
   const handleSendMessage = (e, textOverride = null) => {
     e.preventDefault();
     const textToSend = textOverride !== null ? textOverride : newMessage;
@@ -6604,7 +6643,7 @@ const handleStoryUpload = async () => {
                 {anonymousMessages.map((msg) => (
                   <div key={msg._id} className={`msg-wrapper ${msg.isSystem ? 'system' : (msg.isMine ? 'sent' : 'received')}`}>
                     <div className={`msg-bubble ${msg.isSystem ? 'system-bubble' : ''}`} style={msg.isSystem ? { background: 'transparent', color: 'var(--text-secondary)', textAlign: 'center', width: '100%', fontStyle: 'italic', fontSize: '0.82rem' } : {}}>
-                      <div>{renderMessageText(msg.message)}</div>
+                      <div>{renderMessageText(msg.message, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick })}</div>
                       {!msg.isSystem && msg.createdAt && (
                         <span className="msg-time">{new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       )}
@@ -6623,6 +6662,55 @@ const handleStoryUpload = async () => {
               {isAnonymousChatActive ? (
                 <form className="chat-input-area" onSubmit={handleSendAnonymousMessage}>
                   <div className="chat-input-wrapper">
+                    {mentionCandidates.length > 0 && (
+                      <div style={{
+                        position: 'absolute',
+                        bottom: '100%',
+                        left: 0,
+                        right: 0,
+                        marginBottom: '6px',
+                        background: 'var(--bg-secondary, #18181b)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        borderRadius: '12px',
+                        padding: '6px',
+                        zIndex: 80,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px',
+                        boxShadow: '0 8px 24px rgba(0,0,0,0.35)'
+                      }}>
+                        {mentionCandidates.map((cand) => {
+                          const uname = cand.username || cand.name || 'user';
+                          const uid = cand._id || cand.id || uname;
+                          return (
+                            <button
+                              key={uid}
+                              type="button"
+                              onClick={() => handleSelectMention(uname)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                width: '100%',
+                                textAlign: 'left',
+                                background: 'rgba(56, 189, 248, 0.08)',
+                                border: 'none',
+                                borderRadius: '8px',
+                                padding: '7px 10px',
+                                color: '#e2e8f0',
+                                cursor: 'pointer',
+                                fontSize: '0.85rem'
+                              }}
+                            >
+                              <span style={{ color: '#38bdf8', fontWeight: 600 }}>@{uname}</span>
+                              {onlineUsersSet?.has?.(cand._id || cand.id) && (
+                                <span style={{ fontSize: '0.72rem', color: '#2bd856' }}>Online</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <textarea
                       id="anonymous-chat-input"
                       autoComplete="off"
@@ -7989,7 +8077,7 @@ const handleStoryUpload = async () => {
                             }}>
                               <div className="reply-preview">
                                 <span className="reply-sender">{msg.replyTo.senderName}</span>
-                                <p>{msg.replyTo.messageText ? renderMessageText(msg.replyTo.messageText) : (msg.replyTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</p>
+                                <p>{msg.replyTo.messageText ? renderMessageText(msg.replyTo.messageText, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick }) : (msg.replyTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</p>
                               </div>
                             </div>
                           )}
@@ -8081,7 +8169,7 @@ const handleStoryUpload = async () => {
                                   </div>
                                 );
                               }
-                              return renderMessageText(msg.message);
+                              return renderMessageText(msg.message, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick });
                             })()}
                           </p>
                           </div>
