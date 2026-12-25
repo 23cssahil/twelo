@@ -2718,8 +2718,7 @@ export default function Dashboard() {
       const res = await fetch(url, {
         cache: 'no-store',
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Cache-Control': 'no-cache'
+          'Authorization': `Bearer ${token}`
         }
       });
       if (res.ok) {

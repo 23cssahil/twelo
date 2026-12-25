@@ -379,7 +379,7 @@ app.use(cors({
   origin: corsOriginFn,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-pass']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-pass', 'Cache-Control']
 }));
 
 // Body size limits to blunt JSON payload DoS.
