@@ -1,4 +1,5 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import RoomMusicPlayer from './RoomMusicPlayer';
 
 const STORAGE_KEY = 'twelo_rooms_hub_v3';
 
@@ -139,6 +140,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   const [activeRoomId, setActiveRoomId] = useState('');
   const [messagesByRoom, setMessagesByRoom] = useState({});
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
+  const [musicByRoom, setMusicByRoom] = useState({});
   const roomTypingTimersRef = useRef({});
   const lastRoomTypingEmitRef = useRef(0);
   const emitRoomTyping = (isTyping) => {
@@ -166,6 +168,13 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
     }
   };
 
+            <RoomMusicPlayer
+              roomId={activeRoomId}
+              socket={socket}
+              isHost={String(activeRoom?.hostId || activeRoom?.creatorId || '') === String(userId)}
+              currentUserName={currentUser?.username || currentUser?.name || 'Host'}
+              musicState={musicByRoom[String(activeRoomId)] || null}
+            />
   const activeTypingLabel = useMemo(() => {
     if (!activeRoomId) return '';
     const map = (typingUsersByRoom && typingUsersByRoom[activeRoomId]) || {};
@@ -334,6 +343,11 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
 
     const handleRoomTyping = (payload) => applyRoomTyping(payload, false);
     const handleRoomStopTyping = (payload) => applyRoomTyping(payload, true);
+    const handleRoomMusicState = (payload = {}) => {
+      const roomKey = String(payload.roomId || '').trim();
+      if (!roomKey) return;
+      setMusicByRoom((prev) => ({ ...prev, [roomKey]: payload.music || null }));
+    };
 
     socket.on('live_rooms_update', handleLiveRooms);
     socket.on('room_messages_history', handleHistory);
@@ -342,6 +356,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
     socket.on('rooms_hub_error', handleRoomError);
     socket.on('room_typing', handleRoomTyping);
     socket.on('room_stop_typing', handleRoomStopTyping);
+    socket.on('room_music_state', handleRoomMusicState);
 
     if (socket.connected) {
       socket.emit('get_live_rooms', { userId });
@@ -355,6 +370,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
       socket.off('rooms_hub_error', handleRoomError);
       socket.off('room_typing', handleRoomTyping);
       socket.off('room_stop_typing', handleRoomStopTyping);
+      socket.off('room_music_state', handleRoomMusicState);
       Object.values(roomTypingTimersRef.current).forEach((t) => clearTimeout(t));
       roomTypingTimersRef.current = {};
     };

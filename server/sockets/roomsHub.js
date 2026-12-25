@@ -35,6 +35,25 @@ async function broadcastRooms(io) {
   io.emit('live_rooms_update', { rooms });
 }
 
+const roomMusicStates = new Map();
+
+function extractYouTubeId(url = '') {
+  const s = String(url || '').trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : '';
+}
+
+function getDefaultMusicState() {
+  return { current: null, queue: [], isPlaying: false, startedAt: 0, pausedAt: 0 };
+}
+
+function getRoomMusicState(roomId) {
+  const key = String(roomId || '').trim();
+  if (!roomMusicStates.has(key)) roomMusicStates.set(key, getDefaultMusicState());
+  return roomMusicStates.get(key);
+}
+
 function registerRoomsHub(io, app) {
   if (app) {
         app.get('/api/rooms-hub/:roomId/messages', async (req, res) => {
@@ -248,6 +267,80 @@ function registerRoomsHub(io, app) {
         username: String(payload.username || '').replace(/^@/, '').trim(),
         isTyping: false,
       });
+    });
+
+    socket.on('get_room_music', (payload = {}) => {
+      const roomId = String(payload.roomId || '').trim();
+      if (!roomId) return;
+      socket.emit('room_music_state', { roomId, music: getRoomMusicState(roomId) });
+    });
+
+    socket.on('room_music_action', (payload = {}) => {
+      const roomId = String(payload.roomId || '').trim();
+      const action = String(payload.action || '').trim();
+      if (!roomId || !action) return;
+      const state = getRoomMusicState(roomId);
+      const now = Date.now();
+
+      if (action === 'add') {
+        const videoId = extractYouTubeId(payload.url || payload.videoId);
+        if (!videoId) {
+          socket.emit('rooms_hub_error', { message: 'Valid YouTube link daalo.' });
+          return;
+        }
+        const item = {
+          id: now + '-' + Math.random().toString(36).slice(2, 7),
+          videoId,
+          url: 'https://www.youtube.com/watch?v=' + videoId,
+          title: String(payload.title || ('YouTube • ' + videoId)).trim().slice(0, 80),
+          addedBy: String(payload.addedBy || 'Host'),
+        };
+        if (!state.current && payload.playNow !== false) {
+          state.current = item;
+          state.isPlaying = true;
+          state.startedAt = now;
+          state.pausedAt = 0;
+        } else if (payload.playNow) {
+          if (state.current) state.queue.unshift(state.current);
+          state.current = item;
+          state.isPlaying = true;
+          state.startedAt = now;
+          state.pausedAt = 0;
+        } else {
+          state.queue.push(item);
+        }
+      } else if (action === 'toggle') {
+        if (!state.current) return;
+        if (state.isPlaying) {
+          state.pausedAt = Math.max(0, Math.floor((now - state.startedAt) / 1000));
+          state.isPlaying = false;
+        } else {
+          state.startedAt = now - (state.pausedAt || 0) * 1000;
+          state.isPlaying = true;
+        }
+      } else if (action === 'next') {
+        const nextItem = state.queue.shift() || null;
+        state.current = nextItem;
+        state.isPlaying = Boolean(nextItem);
+        state.startedAt = nextItem ? now : 0;
+        state.pausedAt = 0;
+      } else if (action === 'remove') {
+        const itemId = String(payload.itemId || '');
+        state.queue = state.queue.filter((q) => String(q.id) !== itemId);
+      } else if (action === 'clear') {
+        state.current = null;
+        state.queue = [];
+        state.isPlaying = false;
+        state.startedAt = 0;
+        state.pausedAt = 0;
+      } else if (action === 'stop') {
+        state.current = null;
+        state.isPlaying = false;
+        state.startedAt = 0;
+        state.pausedAt = 0;
+      }
+
+      io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: state });
     });
   });
 }
