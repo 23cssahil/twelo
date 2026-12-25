@@ -546,7 +546,8 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
         senderName: userName,
         text: cleanText,
       });
-    }
+    
+    socket.emit('room_stop_typing', { roomId: activeRoomId, userId });}
     setChatInput('');
   };
 
