@@ -138,6 +138,7 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   const [store, setStore] = useState(() => loadInitialStore());
   const [activeRoomId, setActiveRoomId] = useState('');
   const [messagesByRoom, setMessagesByRoom] = useState({});
+  const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
   const [chatInput, setChatInput] = useState('');
   const [showRoomMenu, setShowRoomMenu] = useState(false);
 
@@ -162,9 +163,9 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   const hostedRoomId = userId ? store.byHost[userId] : '';
   const myHostedRoom = hostedRoomId ? store.byId[hostedRoomId] : null;
   const dedupedActiveMessages = useMemo(() => {
-    const raw = (typeof messagesByRoom !== 'undefined' && activeRoomId && messagesByRoom[activeRoomId]) || (typeof messages !== 'undefined' ? messages : []);
+    const raw = (activeRoomId && messagesByRoom && messagesByRoom[activeRoomId]) || [];
     return dedupeRoomMessages(Array.isArray(raw) ? raw : []);
-  }, [typeof messagesByRoom !== 'undefined' ? messagesByRoom : null, typeof messages !== 'undefined' ? messages : null, activeRoomId]);
+  }, [messagesByRoom, activeRoomId]);
   const activeRoom = activeRoomId ? store.byId[activeRoomId] : null;
   const activeMessages = activeRoomId ? messagesByRoom[activeRoomId] || [] : [];
 
@@ -1000,16 +1001,14 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   }
 
   const activeTypingLabel = useMemo(() => {
-    const rid = typeof activeRoomId !== 'undefined' ? activeRoomId : null;
-    const typingMap = typeof typingUsersByRoom !== 'undefined' && typingUsersByRoom ? typingUsersByRoom : {};
-    if (!rid) return '';
-    const map = typingMap[rid] || {};
+    if (!activeRoomId) return '';
+    const map = (typingUsersByRoom && typingUsersByRoom[activeRoomId]) || {};
     const names = Object.values(map).filter(Boolean);
     if (!names.length) return '';
     if (names.length === 1) return '@' + names[0] + ' typing…';
     if (names.length === 2) return '@' + names[0] + ', @' + names[1] + ' typing…';
     return '@' + names[0] + ' +' + (names.length - 1) + ' typing…';
-  }, [typeof typingUsersByRoom !== 'undefined' ? typingUsersByRoom : null, typeof activeRoomId !== 'undefined' ? activeRoomId : null]);
+  }, [typingUsersByRoom, activeRoomId]);
 
   return (
     <div
