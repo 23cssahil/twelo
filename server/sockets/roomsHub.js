@@ -37,6 +37,53 @@ async function broadcastRooms(io) {
 }
 
 const roomMusicStates = new Map();
+const roomMusicTimers = new Map();
+
+function clearRoomMusicTimer(roomId) {
+  const key = String(roomId || '').trim();
+  if (roomMusicTimers.has(key)) {
+    clearTimeout(roomMusicTimers.get(key));
+    roomMusicTimers.delete(key);
+  }
+}
+
+function advanceTrackIfElapsed(state) {
+  const now = Date.now();
+  while (state.isPlaying && state.current && Number(state.current.duration) > 0) {
+    const durMs = Number(state.current.duration) * 1000;
+    const endAt = Number(state.startedAt || now) + durMs;
+    if (now < endAt) break;
+    const nextItem = state.queue.shift() || null;
+    state.current = nextItem;
+    state.isPlaying = Boolean(nextItem);
+    state.startedAt = nextItem ? endAt : 0;
+    state.pausedAt = 0;
+  }
+}
+
+function scheduleRoomMusicTimer(io, roomId) {
+  const key = String(roomId || '').trim();
+  clearRoomMusicTimer(key);
+  if (!key) return;
+  const state = getRoomMusicState(key);
+  advanceTrackIfElapsed(state);
+  if (!state.isPlaying || !state.current || !(Number(state.current.duration) > 0)) return;
+
+  const remainingMs = Math.max(500, Number(state.current.duration) * 1000 - (Date.now() - Number(state.startedAt || Date.now())));
+  const timer = setTimeout(() => {
+    roomMusicTimers.delete(key);
+    const curState = getRoomMusicState(key);
+    if (!curState.isPlaying || !curState.current) return;
+    const nextItem = curState.queue.shift() || null;
+    curState.current = nextItem;
+    curState.isPlaying = Boolean(nextItem);
+    curState.startedAt = nextItem ? Date.now() : 0;
+    curState.pausedAt = 0;
+    io.to(`hub_room:${key}`).emit('room_music_state', { roomId: key, music: curState });
+    scheduleRoomMusicTimer(io, key);
+  }, remainingMs + 400);
+  roomMusicTimers.set(key, timer);
+}
 
 function extractYouTubeId(url = '') {
   const s = String(url || '').trim();
@@ -72,7 +119,9 @@ function getDefaultMusicState() {
 function getRoomMusicState(roomId) {
   const key = String(roomId || '').trim();
   if (!roomMusicStates.has(key)) roomMusicStates.set(key, getDefaultMusicState());
-  return roomMusicStates.get(key);
+  const state = roomMusicStates.get(key);
+  advanceTrackIfElapsed(state);
+  return state;
 }
 
 function registerRoomsHub(io, app) {
@@ -213,6 +262,7 @@ function registerRoomsHub(io, app) {
         }
         doc.isActive = false;
         await doc.save();
+        clearRoomMusicTimer(roomId);
         roomMusicStates.delete(String(roomId));
         io.to(`hub_room:${roomId}`).emit('room_closed', { roomId });
         await broadcastRooms(io);
@@ -391,7 +441,17 @@ function registerRoomsHub(io, app) {
         state.isPlaying = true;
         state.startedAt = now;
         state.pausedAt = 0;
+      } else if (action === 'set_duration') {
+        if (!state.current) return;
+        if (payload.trackId && String(state.current.id) !== String(payload.trackId)) return;
+        const dur = Math.max(0, Math.ceil(Number(payload.duration) || 0));
+        if (dur > 0 && state.current.duration !== dur) {
+          state.current.duration = dur;
+          scheduleRoomMusicTimer(io, roomId);
+        }
+        return;
       } else if (action === 'next') {
+        if (payload.trackId && state.current && String(state.current.id) !== String(payload.trackId)) return;
         const nextItem = state.queue.shift() || null;
         state.current = nextItem;
         state.isPlaying = Boolean(nextItem);
@@ -413,6 +473,7 @@ function registerRoomsHub(io, app) {
         state.pausedAt = 0;
       }
 
+      scheduleRoomMusicTimer(io, roomId);
       io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: state });
     });
   });

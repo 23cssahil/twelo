@@ -99,6 +99,10 @@ export default function RoomMusicPlayer({
   const loadedTrackKeyRef = useRef('');
   const isHostRef = useRef(isHost);
   const effectivePlayingRef = useRef(false);
+  const roomIsPlayingRef = useRef(false);
+  const currentTrackIdRef = useRef('');
+  const endedTrackSentRef = useRef('');
+  const reportedDurationTrackRef = useRef('');
   const mutedRef = useRef(muted);
   const volumeRef = useRef(volume);
 
@@ -109,6 +113,8 @@ export default function RoomMusicPlayer({
   const current = musicState?.current || null;
   const queue = Array.isArray(musicState?.queue) ? musicState.queue : [];
   const roomIsPlaying = Boolean(musicState?.isPlaying && current);
+  roomIsPlayingRef.current = roomIsPlaying;
+  currentTrackIdRef.current = current?.id ? String(current.id) : '';
   const effectivePlaying = Boolean((roomIsPlaying || localTrack?.url) && !localPaused);
   effectivePlayingRef.current = effectivePlaying;
 
@@ -152,6 +158,23 @@ export default function RoomMusicPlayer({
   const emitAction = (payload) => {
     if (!socket || !roomId) return;
     socket.emit('room_music_action', { roomId: String(roomId), ...payload });
+  };
+
+  const triggerNextOnce = (trackId) => {
+    const tid = String(trackId || currentTrackIdRef.current || '');
+    if (!tid || !isHostRef.current) return;
+    if (endedTrackSentRef.current === tid) return;
+    endedTrackSentRef.current = tid;
+    emitAction({ action: 'next', trackId: tid });
+  };
+
+  const reportDurationOnce = (trackId, durSec) => {
+    const tid = String(trackId || currentTrackIdRef.current || '');
+    const dur = Math.ceil(Number(durSec) || 0);
+    if (!tid || dur <= 0) return;
+    if (reportedDurationTrackRef.current === tid) return;
+    reportedDurationTrackRef.current = tid;
+    emitAction({ action: 'set_duration', trackId: tid, duration: dur });
   };
 
   // Initialize hidden background YouTube IFrame API player
@@ -221,12 +244,15 @@ export default function RoomMusicPlayer({
           onStateChange: (event) => {
             if (cancelled) return;
             if (event.data === 0 && isHostRef.current) {
-              emitAction({ action: 'next' });
+              triggerNextOnce(currentTrackIdRef.current);
             }
             if (event.data === 1) {
               try {
                 const dur = Number(event.target.getDuration?.() || 0);
-                if (dur > 0) setDuration(dur);
+                if (dur > 0) {
+                  setDuration(dur);
+                  reportDurationOnce(currentTrackIdRef.current, dur);
+                }
               } catch {}
             }
           },
@@ -278,7 +304,7 @@ export default function RoomMusicPlayer({
       }
 
       const cur = Number(player.getCurrentTime?.() || 0);
-      if (Math.abs(cur - startSeconds) > 2.5) {
+      if (Math.abs(cur - startSeconds) > 2.5 && !(duration > 0 && startSeconds >= duration - 1)) {
         player.seekTo(startSeconds, true);
       }
     } catch {}
@@ -295,7 +321,7 @@ export default function RoomMusicPlayer({
     } catch {}
   }, [playerReady, muted, volume, localPaused]);
 
-  // Poll progress bar while playing
+  // Poll progress bar while playing and catch tracks that stall 1s before duration
   useEffect(() => {
     if (!playerReady || !current) return;
     const timer = setInterval(() => {
@@ -305,7 +331,19 @@ export default function RoomMusicPlayer({
         const cur = Number(player.getCurrentTime?.() || 0);
         const dur = Number(player.getDuration?.() || 0);
         if (!isSeeking) setCurrentTime(cur);
-        if (dur > 0) setDuration(dur);
+        if (dur > 0) {
+          setDuration(dur);
+          reportDurationOnce(current.id, dur);
+        }
+        const ytState = player.getPlayerState?.();
+        if (
+          isHostRef.current &&
+          roomIsPlayingRef.current &&
+          dur > 5 &&
+          (cur >= dur - 1.2 || (ytState === 2 && cur >= dur - 2))
+        ) {
+          triggerNextOnce(current.id);
+        }
       } catch {}
     }, 500);
     return () => clearInterval(timer);
