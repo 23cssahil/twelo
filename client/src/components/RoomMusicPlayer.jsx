@@ -202,17 +202,17 @@ export default function RoomMusicPlayer({
 
               if (effectivePlayingRef.current) {
                 event.target.playVideo();
-                // If browser blocks unmuted autoplay on join, fallback gracefully so user can tap Listen/Unmute
+                // Only fallback to muted if browser genuinely blocked unmuted autoplay after 2s
                 setTimeout(() => {
                   try {
                     const st = event.target.getPlayerState?.();
-                    if (effectivePlayingRef.current && st !== 1 && st !== 3 && !event.target.isMuted?.()) {
+                    if (effectivePlayingRef.current && (st === -1 || st === 5) && !event.target.isMuted?.()) {
                       event.target.mute();
                       setMuted(true);
                       event.target.playVideo();
                     }
                   } catch {}
-                }, 700);
+                }, 2000);
               } else {
                 event.target.pauseVideo();
               }
@@ -392,11 +392,14 @@ export default function RoomMusicPlayer({
         borderBottom: compact ? 'none' : '1px solid #e2e8f0',
         border: compact ? '1px solid rgba(236, 72, 153, 0.28)' : undefined,
         borderRadius: compact ? 12 : 0,
-        padding: compact ? '10px' : '8px 14px',
+        padding: compact ? '10px' : '8px 12px',
         color: compact ? '#f8fafc' : '#0f172a',
         fontSize: 12,
         boxSizing: 'border-box',
         width: '100%',
+        maxWidth: '100%',
+        minWidth: 0,
+        overflow: 'hidden',
       }}
     >
       {/* Hidden off-screen background YouTube player (never shown as a big box) */}
@@ -422,8 +425,8 @@ export default function RoomMusicPlayer({
       )}
 
       {/* Compact Top Music Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0, width: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: '1 1 0%', overflow: 'hidden' }}>
           <div
             style={{
               width: 28,
@@ -444,11 +447,11 @@ export default function RoomMusicPlayer({
           >
             {effectivePlaying ? '♫' : '🎵'}
           </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ minWidth: 0, flex: '1 1 0%', overflow: 'hidden' }}>
             <div
               style={{
                 fontWeight: 700,
-                fontSize: '0.82rem',
+                fontSize: '0.8rem',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -459,11 +462,14 @@ export default function RoomMusicPlayer({
             </div>
             <div
               style={{
-                fontSize: '0.7rem',
+                fontSize: '0.68rem',
                 color: compact ? '#94a3b8' : '#64748b',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 5,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
               }}
             >
               <span>

@@ -3,14 +3,14 @@ import RoomMusicPlayer, { extractYouTubeId } from './RoomMusicPlayer';
 
 const STORAGE_KEY = 'twelo_rooms_hub_v3';
 
-const SPARKLE_PARTICLES = Array.from({ length: 22 }, (_, i) => ({
+const SPARKLE_PARTICLES = Array.from({ length: 28 }, (_, i) => ({
   id: i,
-  left: `${(i * 4.7 + (i % 3) * 3) % 96}%`,
-  delay: `${((i * 0.43) % 4.5).toFixed(2)}s`,
-  duration: `${(4.2 + (i % 5) * 0.9).toFixed(2)}s`,
-  size: 11 + (i % 4) * 3,
-  symbol: ['✨', '✦', '✧', '♪', '⋆'][i % 5],
-  color: ['#0d74e7', '#ec4899', '#7c3aed', '#f59e0b', '#38bdf8'][i % 5],
+  left: `${(i * 3.55 + (i % 4) * 2.1) % 97}%`,
+  delay: `${((i * 0.37) % 4.8).toFixed(2)}s`,
+  duration: `${(4.5 + (i % 5) * 1.05).toFixed(2)}s`,
+  size: 12 + (i % 4) * 3,
+  symbol: ['❄', '❅', '✦', '✧', '✨', '♪'][i % 6],
+  color: ['#0ea5e9', '#38bdf8', '#6366f1', '#ec4899', '#8b5cf6', '#0284c7'][i % 6],
 }));
 
 function buildStore(rooms = []) {
@@ -771,17 +771,18 @@ const activeTypingLabel = useMemo(() => {
         <div
           style={{
             width: '100%',
-            maxWidth: 760,
+            maxWidth: 'min(760px, 100vw)',
             height: 'calc(100vh - 64px)',
             background: '#ffffff',
-            display: 'grid',
-            gridTemplateRows: 'auto 1fr auto',
+            display: 'flex',
+            flexDirection: 'column',
             boxShadow: '0 8px 30px rgba(15,23,42,0.08)',
             position: 'relative',
             overflow: 'hidden',
+            boxSizing: 'border-box',
           }}
         >
-          {/* Falling Sparkles Overlay when Room Music is playing */}
+          {/* Falling Snow & Sparkles Overlay (above chat bg, pointer-events: none) */}
           {isMusicSparkling && (
             <div
               aria-hidden="true"
@@ -790,7 +791,7 @@ const activeTypingLabel = useMemo(() => {
                 inset: 0,
                 pointerEvents: 'none',
                 overflow: 'hidden',
-                zIndex: 3,
+                zIndex: 8,
               }}
             >
               {SPARKLE_PARTICLES.map((sp) => (
@@ -802,9 +803,10 @@ const activeTypingLabel = useMemo(() => {
                     left: sp.left,
                     fontSize: sp.size,
                     color: sp.color,
-                    textShadow: `0 0 8px ${sp.color}55`,
+                    textShadow: `0 1px 6px ${sp.color}66`,
                     animation: `tweloSparkleFall ${sp.duration} linear ${sp.delay} infinite`,
                     userSelect: 'none',
+                    willChange: 'transform, opacity',
                   }}
                 >
                   {sp.symbol}
@@ -814,16 +816,19 @@ const activeTypingLabel = useMemo(() => {
           )}
 
           {/* Top Bar: Twelo Signature Header + Top Music Bar */}
-          <div style={{ position: 'relative', zIndex: 12, background: '#ffffff' }}>
+          <div style={{ position: 'relative', zIndex: 12, background: '#ffffff', flexShrink: 0, width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '10px 14px',
+                padding: '10px 12px',
                 background: '#ffffff',
                 borderBottom: '1px solid #e5e7eb',
-                gap: 10,
+                gap: 8,
+                width: '100%',
+                minWidth: 0,
+                boxSizing: 'border-box',
               }}
             >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -1000,8 +1005,14 @@ const activeTypingLabel = useMemo(() => {
           {/* Messages Area */}
           <div
             style={{
+              flex: '1 1 0%',
+              minHeight: 0,
+              minWidth: 0,
+              width: '100%',
+              boxSizing: 'border-box',
               padding: '16px 14px',
               overflowY: 'auto',
+              overflowX: 'hidden',
               display: 'flex',
               flexDirection: 'column',
               gap: 12,
@@ -1115,12 +1126,18 @@ const activeTypingLabel = useMemo(() => {
       <form
             onSubmit={handleSendMessage}
             style={{
+              flexShrink: 0,
+              width: '100%',
+              minWidth: 0,
+              boxSizing: 'border-box',
               padding: '10px 12px 14px',
               background: '#ffffff',
               borderTop: '1px solid #f1f5f9',
               display: 'flex',
               alignItems: 'center',
               gap: 8,
+              position: 'relative',
+              zIndex: 10,
             }}
           >
             <input
