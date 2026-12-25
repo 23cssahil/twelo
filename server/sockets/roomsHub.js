@@ -227,6 +227,28 @@ function registerRoomsHub(io, app) {
         socket.emit('rooms_hub_error', { message: err.message });
       }
     });
+
+    socket.on('room_typing', (payload = {}) => {
+      const roomId = String(payload.roomId || payload.room || '').trim();
+      if (!roomId) return;
+      socket.to(`hub_room:${roomId}`).emit('room_typing', {
+        roomId,
+        userId: String(payload.userId || ''),
+        username: String(payload.username || '').replace(/^@/, '').trim(),
+        isTyping: true,
+      });
+    });
+
+    socket.on('room_stop_typing', (payload = {}) => {
+      const roomId = String(payload.roomId || payload.room || '').trim();
+      if (!roomId) return;
+      socket.to(`hub_room:${roomId}`).emit('room_stop_typing', {
+        roomId,
+        userId: String(payload.userId || ''),
+        username: String(payload.username || '').replace(/^@/, '').trim(),
+        isTyping: false,
+      });
+    });
   });
 }
 
