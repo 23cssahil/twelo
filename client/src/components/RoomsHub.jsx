@@ -11,6 +11,125 @@ function extractYouTubeIdFromText(text = '') {
   return '';
 }
 
+function stripYouTubeUrls(text = '') {
+  return String(text || '')
+    .replace(/https?:\/\/[^\s]*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)[^\s]*/gi, '')
+    .replace(/(?:www\.)?(?:youtube\.com|youtu\.be|music\.youtube\.com)\/[^\s]*/gi, '')
+    .trim();
+}
+
+const ytTitleCache = new Map();
+
+function YouTubeChatPreview({ videoId }) {
+  const [title, setTitle] = useState(() => ytTitleCache.get(videoId) || '');
+
+  useEffect(() => {
+    if (!videoId || ytTitleCache.has(videoId)) {
+      setTitle(ytTitleCache.get(videoId) || '');
+      return;
+    }
+    let cancelled = false;
+    fetchYouTubeTitle(videoId).then((t) => {
+      if (t) ytTitleCache.set(videoId, t);
+      if (!cancelled && t) setTitle(t);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [videoId]);
+
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+  return (
+    <a
+      href={watchUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{
+        display: 'block',
+        textDecoration: 'none',
+        color: '#831843',
+        width: '100%',
+        maxWidth: 228,
+      }}
+    >
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          aspectRatio: '16 / 9',
+          borderRadius: 12,
+          overflow: 'hidden',
+          background: '#1e1b4b',
+          boxShadow: '0 2px 8px rgba(131, 24, 67, 0.15)',
+        }}
+      >
+        <img
+          src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`}
+          alt={title || 'YouTube Video'}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.45) 100%)',
+            display: 'grid',
+            placeItems: 'center',
+          }}
+        >
+          <div
+            style={{
+              width: 38,
+              height: 28,
+              borderRadius: 8,
+              background: 'rgba(239, 68, 68, 0.92)',
+              color: '#ffffff',
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: 13,
+              boxShadow: '0 2px 10px rgba(0,0,0,0.35)',
+            }}
+          >
+            ▶
+          </div>
+        </div>
+        <span
+          style={{
+            position: 'absolute',
+            bottom: 6,
+            right: 6,
+            padding: '2px 6px',
+            borderRadius: 6,
+            background: 'rgba(15, 23, 42, 0.78)',
+            color: '#ffffff',
+            fontSize: '0.62rem',
+            fontWeight: 700,
+            letterSpacing: 0.2,
+          }}
+        >
+          YouTube
+        </span>
+      </div>
+      <div
+        style={{
+          marginTop: 6,
+          fontSize: '0.8rem',
+          fontWeight: 700,
+          lineHeight: 1.28,
+          color: '#831843',
+          display: '-webkit-box',
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+        }}
+      >
+        {title || `🎵 YouTube Song`}
+      </div>
+    </a>
+  );
+}
+
 const STORAGE_KEY = 'twelo_rooms_hub_v3';
 
 const SPARKLE_PARTICLES = Array.from({ length: 28 }, (_, i) => ({
@@ -1118,7 +1237,8 @@ const activeTypingLabel = useMemo(() => {
                 const timeStr = formatTime(msg.createdAt);
                 const avatarSrc = msg.senderAvatar || (mine ? userAvatar : '');
                 const senderInitials = String(msg.senderName || 'M').replace(/^@/, '').slice(0, 2).toUpperCase();
-                const msgYtId = isRoomHost && msg.text ? extractYouTubeIdFromText(msg.text) : '';
+                const msgYtId = msg.text ? extractYouTubeIdFromText(msg.text) : '';
+                const captionText = msgYtId ? stripYouTubeUrls(msg.text) : msg.text;
                 const msgKey = String(msg.id || msg._id || '');
                 const chatQueueState = queuedChatMsgIds[msgKey];
 
@@ -1192,14 +1312,23 @@ const activeTypingLabel = useMemo(() => {
                       )}
                       <div
                         style={{
-                          padding: msg.imageUrl ? 6 : '10px 14px',
+                          padding: msgYtId ? '8px' : msg.imageUrl ? 6 : '10px 14px',
                           borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                          background: mine ? 'linear-gradient(135deg, #0d74e7, #2563eb)' : '#eef1f5',
-                          color: mine ? '#ffffff' : '#0f172a',
+                          background: msgYtId
+                            ? 'linear-gradient(135deg, #ffe4ec 0%, #fbcfe8 100%)'
+                            : mine
+                            ? 'linear-gradient(135deg, #0d74e7, #2563eb)'
+                            : '#eef1f5',
+                          color: msgYtId ? '#831843' : mine ? '#ffffff' : '#0f172a',
+                          border: msgYtId ? '1px solid #f9a8d4' : 'none',
                           fontSize: '0.94rem',
                           lineHeight: 1.38,
                           wordBreak: 'break-word',
-                          boxShadow: mine ? '0 2px 8px rgba(13,116,231,0.18)' : 'none',
+                          boxShadow: msgYtId
+                            ? '0 4px 14px rgba(236, 72, 153, 0.16)'
+                            : mine
+                            ? '0 2px 8px rgba(13,116,231,0.18)'
+                            : 'none',
                         }}
                       >
                         {msg.imageUrl && (
@@ -1209,7 +1338,12 @@ const activeTypingLabel = useMemo(() => {
                             style={{ maxWidth: 220, borderRadius: 12, display: 'block', marginBottom: msg.text ? 6 : 0 }}
                           />
                         )}
-                        {msg.text && renderMessageText(msg.text, mine)}
+                        {msgYtId && <YouTubeChatPreview videoId={msgYtId} />}
+                        {captionText && (
+                          <div style={{ marginTop: msgYtId ? 5 : 0 }}>
+                            {renderMessageText(captionText, mine && !msgYtId)}
+                          </div>
+                        )}
                       </div>
                       <div
                         style={{
