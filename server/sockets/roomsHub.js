@@ -1,4 +1,4 @@
-﻿const HubRoom = require('../models/HubRoom');
+const HubRoom = require('../models/HubRoom');
 const RoomMessage = require('../models/RoomMessage');
 
 function serializeRoom(doc) {
@@ -39,8 +39,28 @@ const roomMusicStates = new Map();
 
 function extractYouTubeId(url = '') {
   const s = String(url || '').trim();
+  if (!s) return '';
   if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
-  const m = s.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  try {
+    const parsed = new URL(s.startsWith('http') ? s : `https://${s}`);
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    if (host === 'youtu.be') {
+      const seg = parsed.pathname.split('/').filter(Boolean)[0] || '';
+      if (/^[a-zA-Z0-9_-]{11}$/.test(seg)) return seg;
+    }
+    if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+      const v = parsed.searchParams.get('v');
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      const markerIdx = parts.findIndex((p) => ['embed', 'shorts', 'live', 'v'].includes(p));
+      if (markerIdx !== -1 && parts[markerIdx + 1] && /^[a-zA-Z0-9_-]{11}$/.test(parts[markerIdx + 1])) {
+        return parts[markerIdx + 1];
+      }
+    }
+  } catch {
+    // Fallback regex for partial/non-standard strings
+  }
+  const m = s.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
   return m ? m[1] : '';
 }
 
@@ -124,6 +144,25 @@ function registerRoomsHub(io, app) {
         });
 
         socket.join(`hub_room:${roomId}`);
+
+        const initialYouTubeUrl = room.youtubeUrl || room.musicUrl || '';
+        const initialVideoId = extractYouTubeId(initialYouTubeUrl);
+        if (initialVideoId) {
+          const now = Date.now();
+          const state = getRoomMusicState(roomId);
+          state.current = {
+            id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+            videoId: initialVideoId,
+            url: `https://www.youtube.com/watch?v=${initialVideoId}`,
+            title: String(room.youtubeTitle || `YouTube • ${initialVideoId}`).trim().slice(0, 80),
+            addedBy: String(room.hostName || 'Host'),
+          };
+          state.isPlaying = true;
+          state.startedAt = now;
+          state.pausedAt = 0;
+          io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: state });
+        }
+
         await broadcastRooms(io);
       } catch (err) {
         socket.emit('rooms_hub_error', { message: err.message });
@@ -172,6 +211,7 @@ function registerRoomsHub(io, app) {
         }
         doc.isActive = false;
         await doc.save();
+        roomMusicStates.delete(String(roomId));
         io.to(`hub_room:${roomId}`).emit('room_closed', { roomId });
         await broadcastRooms(io);
       } catch (err) {
@@ -209,6 +249,7 @@ function registerRoomsHub(io, app) {
             createdAt: m.createdAt,
           })),
         });
+        socket.emit('room_music_state', { roomId, music: getRoomMusicState(roomId) });
         await broadcastRooms(io);
       } catch (err) {
         socket.emit('rooms_hub_error', { message: err.message });
@@ -318,6 +359,25 @@ function registerRoomsHub(io, app) {
           state.startedAt = now - (state.pausedAt || 0) * 1000;
           state.isPlaying = true;
         }
+      } else if (action === 'seek') {
+        if (!state.current) return;
+        const targetSec = Math.max(0, Math.floor(Number(payload.time) || 0));
+        if (state.isPlaying) {
+          state.startedAt = now - targetSec * 1000;
+          state.pausedAt = 0;
+        } else {
+          state.pausedAt = targetSec;
+        }
+      } else if (action === 'play_queued') {
+        const itemId = String(payload.itemId || '');
+        const idx = state.queue.findIndex((q) => String(q.id) === itemId);
+        if (idx === -1) return;
+        const [picked] = state.queue.splice(idx, 1);
+        if (state.current) state.queue.unshift(state.current);
+        state.current = picked;
+        state.isPlaying = true;
+        state.startedAt = now;
+        state.pausedAt = 0;
       } else if (action === 'next') {
         const nextItem = state.queue.shift() || null;
         state.current = nextItem;

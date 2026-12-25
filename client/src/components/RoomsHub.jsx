@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
-import RoomMusicPlayer from './RoomMusicPlayer';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import RoomMusicPlayer, { extractYouTubeId } from './RoomMusicPlayer';
 
 const STORAGE_KEY = 'twelo_rooms_hub_v3';
 
@@ -184,6 +184,7 @@ const activeTypingLabel = useMemo(() => {
   const [maxMembers, setMaxMembers] = useState(8);
   const [isLocked, setIsLocked] = useState(false);
   const [passcode, setPasscode] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
 
   const [editTitle, setEditTitle] = useState('');
   const [editTopic, setEditTopic] = useState('');
@@ -447,6 +448,7 @@ const activeTypingLabel = useMemo(() => {
           userId,
           passcode: (typeof unlockInputs !== 'undefined' && unlockInputs?.[activeRoomId]) || '',
         });
+        socket.emit('get_room_music', { roomId: activeRoomId });
       };
       if (socket.connected) rejoin();
       socket.on('connect', rejoin);
@@ -470,6 +472,13 @@ const activeTypingLabel = useMemo(() => {
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
 
+    const cleanYtUrl = youtubeUrl.trim();
+    const ytId = cleanYtUrl ? extractYouTubeId(cleanYtUrl) : '';
+    if (cleanYtUrl && !ytId) {
+      setStatusMsg('Valid YouTube link daalo (e.g. youtube.com/watch?v=... ya youtu.be/...)');
+      return;
+    }
+
     const roomId = `room_${Date.now()}_${userId.slice(-6)}`;
     const newRoom = {
       id: roomId,
@@ -482,6 +491,7 @@ const activeTypingLabel = useMemo(() => {
       membersCount: 1,
       locked: Boolean(isLocked),
       passcode: isLocked ? passcode.trim() : '',
+      youtubeUrl: ytId ? cleanYtUrl : '',
       createdAt: Date.now(),
     };
 
@@ -499,6 +509,26 @@ const activeTypingLabel = useMemo(() => {
       };
     });
 
+    if (ytId) {
+      const now = Date.now();
+      setMusicByRoom((prev) => ({
+        ...prev,
+        [roomId]: {
+          current: {
+            id: `${now}-init`,
+            videoId: ytId,
+            url: `https://www.youtube.com/watch?v=${ytId}`,
+            title: `YouTube • ${ytId}`,
+            addedBy: userName,
+          },
+          queue: [],
+          isPlaying: true,
+          startedAt: now,
+          pausedAt: 0,
+        },
+      }));
+    }
+
     if (socket?.connected) {
       socket.emit('create_room', { room: newRoom, hostId: userId, userId });
     }
@@ -506,8 +536,13 @@ const activeTypingLabel = useMemo(() => {
     setTitle('');
     setPasscode('');
     setIsLocked(false);
+    setYoutubeUrl('');
     setStatusMsg(`"${newRoom.title}" Live Rooms mein add ho gaya. Share button se invite bhejo.`);
-    setTab('live');
+    if (ytId) {
+      setActiveRoomId(newRoom.id);
+    } else {
+      setTab('live');
+    }
   };
 
   const handleSaveHostSettings = (e) => {
@@ -1227,6 +1262,14 @@ const activeTypingLabel = useMemo(() => {
                 Save Changes
               </button>
             </div>
+            <RoomMusicPlayer
+              roomId={myHostedRoom.id}
+              socket={socket}
+              isHost={true}
+              currentUserName={userName}
+              musicState={musicByRoom[String(myHostedRoom.id)] || null}
+              compact
+            />
           </form>
         )}
 
@@ -1260,6 +1303,13 @@ const activeTypingLabel = useMemo(() => {
                 style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
               />
             </div>
+            <input
+              type="text"
+              placeholder="YouTube song link (optional) — e.g. https://youtu.be/..."
+              value={youtubeUrl}
+              onChange={(e) => setYoutubeUrl(e.target.value)}
+              style={{ padding: 10, borderRadius: 10, border: '1px solid rgba(255,255,255,0.18)', background: '#0b1120', color: '#fff' }}
+            />
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
               <input type="checkbox" checked={isLocked} onChange={(e) => setIsLocked(e.target.checked)} />
               Lock room with passcode
