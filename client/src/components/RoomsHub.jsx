@@ -97,10 +97,43 @@ function renderMessageText(text, isMine) {
   });
 }
 
+
+const getRoomMsgKey = (m) => {
+  if (!m) return '';
+  if (m.clientMsgId) return 'c:' + String(m.clientMsgId);
+  if (m.clientId) return 'c:' + String(m.clientId);
+  if (m._id) return 'id:' + String(m._id);
+  if (m.id && !String(m.id).startsWith('tmp_')) return 'id:' + String(m.id);
+  const ts = m.createdAt ? Math.floor(new Date(m.createdAt).getTime() / 2000) : 0;
+  return 'f:' + String(m.senderId || '') + ':' + String(m.text || '') + ':' + ts;
+};
+
+const dedupeRoomMessages = (list = []) => {
+  const seen = new Set();
+  const out = [];
+  for (const m of list) {
+    if (!m) continue;
+    const keys = [];
+    if (m.id) keys.push('id:' + String(m.id));
+    if (m._id) keys.push('id:' + String(m._id));
+    if (m.clientMsgId) keys.push('c:' + String(m.clientMsgId));
+    if (m.clientId) keys.push('c:' + String(m.clientId));
+    const fallback = getRoomMsgKey(m);
+    if (fallback) keys.push(fallback);
+
+    if (keys.some((k) => seen.has(k))) continue;
+    keys.forEach((k) => seen.add(k));
+    out.push(m);
+  }
+  return out;
+};
+
 export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }) {
   const userId = useMemo(() => resolveUserId(currentUser), [currentUser]);
   const userName = currentUser?.username || currentUser?.name || 'Member';
 
+  const lastSendRef = useRef({ text: "", at: 0 });
+  const [sendingMsg, setSendingMsg] = useState(false);
   const [tab, setTab] = useState('live');
   const [store, setStore] = useState(() => loadInitialStore());
   const [activeRoomId, setActiveRoomId] = useState('');
@@ -128,6 +161,10 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   const rooms = useMemo(() => storeToList(store), [store]);
   const hostedRoomId = userId ? store.byHost[userId] : '';
   const myHostedRoom = hostedRoomId ? store.byId[hostedRoomId] : null;
+  const dedupedActiveMessages = useMemo(() => {
+    const raw = (typeof messagesByRoom !== 'undefined' && activeRoomId && messagesByRoom[activeRoomId]) || (typeof messages !== 'undefined' ? messages : []);
+    return dedupeRoomMessages(Array.isArray(raw) ? raw : []);
+  }, [typeof messagesByRoom !== 'undefined' ? messagesByRoom : null, typeof messages !== 'undefined' ? messages : null, activeRoomId]);
   const activeRoom = activeRoomId ? store.byId[activeRoomId] : null;
   const activeMessages = activeRoomId ? messagesByRoom[activeRoomId] || [] : [];
 
