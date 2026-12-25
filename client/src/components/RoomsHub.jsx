@@ -206,7 +206,22 @@ const activeTypingLabel = useMemo(() => {
   const activeRoom = activeRoomId ? store.byId[activeRoomId] : null;
   const activeMessages = activeRoomId ? messagesByRoom[activeRoomId] || [] : [];
 
-  const isOwner = (room) => Boolean(userId && room && String(room.hostId) === userId);
+  const isOwner = (room) => {
+    if (!room) return false;
+    const rid = String(room.id || room.roomId || room._id || "");
+    if (hostedRoomId && rid && String(hostedRoomId) === rid) return true;
+    const candidates = [
+      userId, currentUser?._id, currentUser?.id, currentUser?.uid, currentUser?.email, currentUser?.username,
+    ].filter(Boolean).map((v) => String(v).trim().toLowerCase());
+    if (!candidates.length) return false;
+    const roomIds = [
+      room.hostId, room.creatorId, room.createdBy, room.ownerId, room.userId,
+      room.host?.id, room.host?._id, room.creator?.id, room.creator?._id,
+    ].filter(Boolean).map((v) => String(v).trim().toLowerCase());
+    if (roomIds.some((id) => candidates.includes(id))) return true;
+    if (room.hostName && currentUser?.username && String(room.hostName).trim().toLowerCase() === String(currentUser.username).trim().toLowerCase()) return true;
+    return false;
+  };
 
   const commitStore = (updater) => {
     setStore((prev) => {
