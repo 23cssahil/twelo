@@ -3261,8 +3261,7 @@ app.get('/api/stories/everyone', authenticateToken, async (req, res) => {
         },
         {
           $or: [
-            { isPrivate: false },
-            { isPrivate: { $exists: false } },
+            { isPrivate: { $ne: true } },
             { user: req.user.userId },
             { user: { $in: followingIds } },
             { isAdminStory: true }
