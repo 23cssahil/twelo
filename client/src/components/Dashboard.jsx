@@ -546,24 +546,37 @@ const StorySlide = ({
 
       {/* User Info Header */}
       <div onDoubleClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '25px 15px 15px', position: 'absolute', top: '10px', left: 0, right: 0, zIndex: 10, background: 'linear-gradient(to bottom, rgba(0,0,0,0.7), transparent)' }}>
-        <div 
-          style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, cursor: 'pointer' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            window.history.back(); // close story viewer
-            setTimeout(() => {
-              if (group.user._id === user?.id) {
-                setActiveTab('profile');
-              } else if (viewPublicProfile && group.user._id) {
-                viewPublicProfile(group.user._id);
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
+          <div
+            className="user-avatar-small"
+            style={{ width: '36px', height: '36px', border: '1px solid #fff', cursor: 'pointer', flexShrink: 0 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (typeof setAvatarLightbox === 'function') {
+                setAvatarLightbox({
+                  url: group.user.avatarUrl || group.user.avatar || story?.avatarUrl || '',
+                  username: group.user.username || 'User',
+                  user: group.user
+                });
               }
-            }, 50);
-          }}
-        >
-          <div className="user-avatar-small" style={{ width: '36px', height: '36px', border: '1px solid #fff' }}>
+            }}
+          >
              {group.user.avatarUrl ? <img src={group.user.avatarUrl} alt="user" /> : group.user.username.charAt(0).toUpperCase()}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+          <div
+            style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, cursor: 'pointer' }}
+            onClick={(e) => {
+              e.stopPropagation();
+              window.history.back(); // close story viewer
+              setTimeout(() => {
+                if (group.user._id === user?.id) {
+                  setActiveTab('profile');
+                } else if (viewPublicProfile && group.user._id) {
+                  viewPublicProfile(group.user._id);
+                }
+              }, 50);
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ color: '#fff', fontSize: '1rem', fontWeight: 'bold', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                 {group.user.username}
@@ -7507,12 +7520,17 @@ const handleStoryUpload = async () => {
                         style={{ width: '58px', height: '58px', minWidth: '58px', background: ringBackground, padding: hasRing ? '3px' : '0', borderRadius: '50%', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (hasRing && chatUserStoryGroup) {
-                            const targetGroupIdx = groupedStories.findIndex(
-                              g => String(g.user?._id || g._id) === String(chatUser._id)
-                            );
-                            if (targetGroupIdx !== -1) {
-                              openStoryViewer('grouped', targetGroupIdx, 0);
+                          const userId = String(chatUser?._id || chatUser?.id || '');
+                          const storyGroupIdx = Array.isArray(groupedStories)
+                            ? groupedStories.findIndex(g => String(g.user?._id || g.user?.id || g._id || '') === userId)
+                            : -1;
+                          if (hasRing || chatUserStoryGroup || storyGroupIdx !== -1) {
+                            if (storyGroupIdx !== -1 && typeof openStoryViewer === 'function') {
+                              openStoryViewer('grouped', storyGroupIdx, 0);
+                              return;
+                            }
+                            if (typeof openStoryByUserId === 'function' && userId) {
+                              openStoryByUserId(userId);
                               return;
                             }
                           }
@@ -7520,8 +7538,8 @@ const handleStoryUpload = async () => {
                             openAvatarOrStory(e, chatUser, false);
                           } else {
                             setAvatarLightbox({
-                              url: chatUser.avatarUrl || chatUser.avatar || '',
-                              username: chatUser.username || 'User',
+                              url: chatUser?.avatarUrl || chatUser?.avatar || '',
+                              username: chatUser?.username || 'User',
                               user: chatUser
                             });
                           }
