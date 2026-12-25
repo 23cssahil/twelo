@@ -332,37 +332,57 @@ const InterstitialAd = ({ onClose }) => {
   );
 };
 
-function SwipeableTopToast({ children, onDismiss, onOpen, duration = 2000 }) {
+function SwipeableTopToast({ children, toastKey, onDismiss, onOpen, duration = 2200 }) {
   const ref = React.useRef(null);
   const st = React.useRef({ active: false, startX: 0, startT: 0, dx: 0, moved: false, done: false });
   const timer = React.useRef(null);
+  const hideTimer = React.useRef(null);
+  const onDismissRef = React.useRef(onDismiss);
+  onDismissRef.current = onDismiss;
 
-  const dismiss = (dir = 1) => {
+  const dismiss = React.useCallback((dir = 1) => {
     if (st.current.done) return;
     st.current.done = true;
     clearTimeout(timer.current);
+    clearTimeout(hideTimer.current);
     const el = ref.current;
     if (el) {
       el.style.animation = "none";
-      el.style.transition = "transform 100ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 100ms linear";
+      el.style.transition = "transform 110ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 110ms linear";
       el.style.transform = `translate3d(${dir * 120}%, 0, 0)`;
       el.style.opacity = "0";
     }
-    setTimeout(() => onDismiss?.(), 105);
-  };
+    hideTimer.current = setTimeout(() => {
+      onDismissRef.current?.();
+    }, 115);
+  }, []);
 
   React.useEffect(() => {
-    st.current.done = false;
+    st.current = { active: false, startX: 0, startT: 0, dx: 0, moved: false, done: false };
     clearTimeout(timer.current);
+    clearTimeout(hideTimer.current);
+    const el = ref.current;
+    if (el) {
+      el.style.transition = "none";
+      el.style.transform = "translate3d(0, 0, 0)";
+      el.style.opacity = "1";
+    }
     timer.current = setTimeout(() => {
       if (!st.current.active && !st.current.done) dismiss(1);
     }, duration);
-    return () => clearTimeout(timer.current);
-  }, [duration]);
+    return () => {
+      clearTimeout(timer.current);
+      clearTimeout(hideTimer.current);
+    };
+  }, [toastKey, duration, dismiss]);
 
   const onPointerDown = (e) => {
     clearTimeout(timer.current);
-    st.current = { active: true, startX: e.clientX, startT: performance.now(), dx: 0, moved: false, done: false };
+    st.current.active = true;
+    st.current.startX = e.clientX;
+    st.current.startT = performance.now();
+    st.current.dx = 0;
+    st.current.moved = false;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     if (ref.current) {
       ref.current.style.animation = "none";
@@ -10266,7 +10286,8 @@ const handleStoryUpload = async () => {
       {/* Rich Message Incoming Toast */}
       {msgToast.show && msgToast.sender && (
         <SwipeableTopToast
-          key={msgToast.messageId || msgToast.messageText || msgToast.sender._id}
+          key={String(msgToast.messageId || msgToast.sender?._id || 'msg-toast')}
+          toastKey={`${msgToast.messageId || ''}:${msgToast.messageText || ''}`}
           duration={2000}
           onDismiss={() => setMsgToast(prev => ({ ...prev, show: false }))}
           onOpen={() => {
