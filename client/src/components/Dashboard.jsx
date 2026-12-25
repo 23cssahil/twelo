@@ -341,6 +341,7 @@ const StorySlide = ({
   user, activeTab, fetchStories, API_URL, token,
   handleStoryLike, setShowShareModal, showShareModal, setShowStoryViewsModal, showStoryViewsModal, viewerStoriesLength,
   viewPublicProfile, setActiveTab, setShowCommentsModal,
+  setAvatarLightbox,
   handleNextUser, handlePrevUser
 }) => {
   // Horizontal-swipe tracking: a swipe jumps straight to the next/previous USER,
@@ -549,7 +550,8 @@ const StorySlide = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
           <div
             className="user-avatar-small"
-            style={{ width: '36px', height: '36px', border: '1px solid #fff', cursor: 'pointer', flexShrink: 0 }}
+            style={{ width: '36px', height: '36px', border: '1px solid #fff', cursor: 'pointer', flexShrink: 0, position: 'relative', zIndex: 25, touchAction: 'manipulation' }}
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
               if (typeof setAvatarLightbox === 'function') {
@@ -10784,7 +10786,7 @@ const handleStoryUpload = async () => {
                           setShowCommentsModal={setShowCommentsModal}
                           handleNextUser={handleNextUser}
                           handlePrevUser={handlePrevUser}
-                      />
+                       setAvatarLightbox={setAvatarLightbox} />
                    )}
                 </div>
              ))
@@ -10818,7 +10820,7 @@ const handleStoryUpload = async () => {
                            setShowCommentsModal={setShowCommentsModal}
                            handleNextUser={handleNextUser}
                            handlePrevUser={handlePrevUser}
-                      />
+                       setAvatarLightbox={setAvatarLightbox} />
              </div>
           )}
         </div>
