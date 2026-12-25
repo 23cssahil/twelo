@@ -1000,14 +1000,16 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom }
   }
 
   const activeTypingLabel = useMemo(() => {
-    if (!activeRoomId) return '';
-    const map = (typingUsersByRoom && typingUsersByRoom[activeRoomId]) || {};
+    const rid = typeof activeRoomId !== 'undefined' ? activeRoomId : null;
+    const typingMap = typeof typingUsersByRoom !== 'undefined' && typingUsersByRoom ? typingUsersByRoom : {};
+    if (!rid) return '';
+    const map = typingMap[rid] || {};
     const names = Object.values(map).filter(Boolean);
     if (!names.length) return '';
     if (names.length === 1) return '@' + names[0] + ' typing…';
     if (names.length === 2) return '@' + names[0] + ', @' + names[1] + ' typing…';
     return '@' + names[0] + ' +' + (names.length - 1) + ' typing…';
-  }, [typingUsersByRoom, activeRoomId]);
+  }, [typeof typingUsersByRoom !== 'undefined' ? typingUsersByRoom : null, typeof activeRoomId !== 'undefined' ? activeRoomId : null]);
 
   return (
     <div
