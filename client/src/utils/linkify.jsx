@@ -6,6 +6,7 @@ export function renderMessageText(text, options = {}) {
   const linkColor = typeof options === "string" ? options : (options.linkColor || "#60a5fa");
   const mentionColor = typeof options === "object" && options.mentionColor ? options.mentionColor : "#38bdf8";
   const onMentionClick = typeof options === "object" ? options.onMentionClick : null;
+  const resolveMentionUser = typeof options === "object" ? options.resolveMentionUser : null;
 
   if (typeof text !== "string" || !text) return text;
 
@@ -13,9 +14,49 @@ export function renderMessageText(text, options = {}) {
   return parts.map((part, idx) => {
     if (!part) return null;
 
-    // @username mention
     if (/^@[A-Za-z0-9_.-]{2,30}$/.test(part)) {
       const username = part.slice(1);
+      const userObj = typeof resolveMentionUser === "function" ? resolveMentionUser(username) : null;
+      const avatarUrl = userObj?.avatarUrl || userObj?.avatar || userObj?.profilePic || userObj?.photoURL || "";
+      const initial = username.charAt(0).toUpperCase();
+
+      const chipContent = (
+        <>
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={username}
+              style={{
+                width: "18px",
+                height: "18px",
+                borderRadius: "50%",
+                objectFit: "cover",
+                flexShrink: 0,
+              }}
+            />
+          ) : (
+            <span
+              style={{
+                width: "18px",
+                height: "18px",
+                borderRadius: "50%",
+                background: `${mentionColor}33`,
+                color: mentionColor,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "0.72em",
+                fontWeight: 700,
+                flexShrink: 0,
+              }}
+            >
+              {initial}
+            </span>
+          )}
+          <span>@{username}</span>
+        </>
+      );
+
       if (typeof onMentionClick === "function") {
         return (
           <button
@@ -23,26 +64,27 @@ export function renderMessageText(text, options = {}) {
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onMentionClick(username);
+              onMentionClick(username, userObj);
             }}
             style={{
               display: "inline-flex",
               alignItems: "center",
-              padding: "0 6px",
-              margin: "0 1px",
+              gap: "5px",
+              padding: "1px 8px 1px 3px",
+              margin: "0 2px",
               borderRadius: "999px",
               border: `1px solid ${mentionColor}55`,
               background: `${mentionColor}1f`,
               color: mentionColor,
-              fontSize: "0.92em",
+              fontSize: "0.9em",
               fontWeight: 600,
               cursor: "pointer",
               textDecoration: "none",
-              lineHeight: 1.35,
-              verticalAlign: "baseline",
+              lineHeight: 1.3,
+              verticalAlign: "middle",
             }}
           >
-            {part}
+            {chipContent}
           </button>
         );
       }
@@ -53,23 +95,24 @@ export function renderMessageText(text, options = {}) {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            padding: "0 6px",
-            margin: "0 1px",
+            gap: "5px",
+            padding: "1px 8px 1px 3px",
+            margin: "0 2px",
             borderRadius: "999px",
             border: `1px solid ${mentionColor}55`,
             background: `${mentionColor}1f`,
             color: mentionColor,
-            fontSize: "0.92em",
+            fontSize: "0.9em",
             fontWeight: 600,
-            lineHeight: 1.35,
+            lineHeight: 1.3,
+            verticalAlign: "middle",
           }}
         >
-          {part}
+          {chipContent}
         </span>
       );
     }
 
-    // URL
     const isUrl = /^(?:https?:\/\/|www\.)[^\s<]+[^\s<.,!?;:'")\]}]$/i.test(part);
     if (!isUrl) return <React.Fragment key={idx}>{part}</React.Fragment>;
 

@@ -5237,16 +5237,60 @@ const handleStoryUpload = async () => {
     });
   }, []);
 
-  const handleMentionClick = useCallback((username) => {
+  const resolveMentionUser = useCallback((username) => {
+    if (!username) return null;
+    const target = username.toLowerCase();
+    const fromMsgs = (Array.isArray(messages) ? messages : [])
+      .map((m) => m?.sender || m?.user || m?.author || null)
+      .filter(Boolean);
+    const pool = [
+      ...(Array.isArray(userConnections) ? userConnections : []),
+      ...fromMsgs,
+      activeChatUser,
+      user,
+    ].filter(Boolean);
+    return pool.find((u) => (u?.username || "").toLowerCase() === target) || null;
+  }, [userConnections, messages, activeChatUser, user]);
+
+  const handleMentionClick = useCallback(async (username, resolvedUser = null) => {
     if (!username) return;
-    const target = (Array.isArray(userConnections) ? userConnections : []).find(
-      (u) => (u?.username || "").toLowerCase() === username.toLowerCase()
-    );
-    const targetId = target?._id || target?.id;
-    if (targetId && typeof openChatById === "function") {
-      openChatById(targetId);
+    const targetUser = resolvedUser || resolveMentionUser(username);
+    const targetId = targetUser?._id || targetUser?.id;
+
+    if (targetId) {
+      setPublicProfileData({ ...(targetUser || {}), _id: targetId, username, isLoading: true });
+      setActiveTab("publicProfile");
+      if (typeof viewPublicProfile === "function") {
+        viewPublicProfile(targetId);
+      }
+      return;
     }
-  }, [userConnections]);
+
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${API_URL}/api/users/search?q=${encodeURIComponent(username)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data?.users || []);
+        const match = list.find((u) => (u?.username || "").toLowerCase() === username.toLowerCase()) || list[0];
+        const foundId = match?._id || match?.id;
+        if (foundId) {
+          setPublicProfileData({ ...match, _id: foundId, isLoading: true });
+          setActiveTab("publicProfile");
+          if (typeof viewPublicProfile === "function") {
+            viewPublicProfile(foundId);
+          }
+          return;
+        }
+      }
+    } catch {}
+
+    if (typeof openChatById === "function") {
+      openChatById(username);
+    }
+  }, [resolveMentionUser, setActiveTab, setPublicProfileData]);
 
   const handleSendMessage = (e, textOverride = null) => {
     e.preventDefault();
@@ -6643,7 +6687,7 @@ const handleStoryUpload = async () => {
                 {anonymousMessages.map((msg) => (
                   <div key={msg._id} className={`msg-wrapper ${msg.isSystem ? 'system' : (msg.isMine ? 'sent' : 'received')}`}>
                     <div className={`msg-bubble ${msg.isSystem ? 'system-bubble' : ''}`} style={msg.isSystem ? { background: 'transparent', color: 'var(--text-secondary)', textAlign: 'center', width: '100%', fontStyle: 'italic', fontSize: '0.82rem' } : {}}>
-                      <div>{renderMessageText(msg.message, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick })}</div>
+                      <div>{renderMessageText(msg.message, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick, resolveMentionUser })}</div>
                       {!msg.isSystem && msg.createdAt && (
                         <span className="msg-time">{new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       )}
@@ -8077,7 +8121,7 @@ const handleStoryUpload = async () => {
                             }}>
                               <div className="reply-preview">
                                 <span className="reply-sender">{msg.replyTo.senderName}</span>
-                                <p>{msg.replyTo.messageText ? renderMessageText(msg.replyTo.messageText, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick }) : (msg.replyTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</p>
+                                <p>{msg.replyTo.messageText ? renderMessageText(msg.replyTo.messageText, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick, resolveMentionUser }) : (msg.replyTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</p>
                               </div>
                             </div>
                           )}
@@ -8169,7 +8213,7 @@ const handleStoryUpload = async () => {
                                   </div>
                                 );
                               }
-                              return renderMessageText(msg.message, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick });
+                              return renderMessageText(msg.message, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick, resolveMentionUser });
                             })()}
                           </p>
                           </div>
