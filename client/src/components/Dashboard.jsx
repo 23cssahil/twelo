@@ -7288,7 +7288,15 @@ const handleStoryUpload = async () => {
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '20px 20px 0 20px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    <div className="profile-avatar-large">
+                    <div
+                      className="profile-avatar-large"
+                      style={{ cursor: (publicProfileData.avatarUrl || publicProfileData.avatar) ? 'pointer' : 'default' }}
+                      onClick={(e) => {
+                        if (publicProfileData.avatarUrl || publicProfileData.avatar) {
+                          openAvatarOrStory(e, publicProfileData, false);
+                        }
+                      }}
+                    >
                       <div className="profile-avatar-inner">{publicProfileData.avatarUrl ? <img src={publicProfileData.avatarUrl} alt='avatar' /> : publicProfileData.username.charAt(0).toUpperCase()}</div>
                       {publicProfileData.country && (
                         <div style={{ position: 'absolute', bottom: '0', right: '-4px', fontSize: '1.2rem', background: '#222', borderRadius: '50%', padding: '0', border: '2px solid #000', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px' }}>
