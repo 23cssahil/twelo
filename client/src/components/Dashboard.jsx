@@ -6996,14 +6996,24 @@ const handleStoryUpload = async () => {
                     onContextMenu={(e) => { e.preventDefault(); return false; }}
                     style={{ position: 'relative', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', msUserSelect: 'none', MozUserSelect: 'none' }}
                   >
-                    <div className="user-card-info" onClick={() => viewPublicProfile(hUser._id)} style={{ cursor: 'pointer' }}>
-                      <div className="search-avatar-wrap">
+                    <div className="user-card-info">
+                      <div
+                        className="search-avatar-wrap"
+                        style={{ cursor: 'pointer' }}
+                        onClick={(e) => {
+                          if (hUser.avatarUrl || hUser.avatar) {
+                            openAvatarOrStory(e, hUser, false);
+                          } else {
+                            viewPublicProfile(hUser._id);
+                          }
+                        }}
+                      >
                         <div className="user-avatar-small">
                           {hUser.avatarUrl ? <img src={hUser.avatarUrl} alt='avatar' /> : (hUser.username || '?').charAt(0).toUpperCase()}
                         </div>
                         {isOnline && <span className="search-online-dot" />}
                       </div>
-                      <div className="user-names">
+                      <div className="user-names" onClick={() => viewPublicProfile(hUser._id)} style={{ cursor: 'pointer' }}>
                         <span className="user-username">@{hUser.username}</span>
                         <span className="user-id">ID: {hUser.uniqueId}</span>
                       </div>
@@ -7046,14 +7056,24 @@ const handleStoryUpload = async () => {
                     onContextMenu={(e) => { e.preventDefault(); return false; }}
                     style={{ position: 'relative', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', msUserSelect: 'none', MozUserSelect: 'none' }}
                   >
-                    <div className="user-card-info" onClick={() => viewPublicProfile(searchUser._id, true)} style={{ cursor: 'pointer' }}>
-                      <div className="search-avatar-wrap">
+                    <div className="user-card-info">
+                      <div
+                        className="search-avatar-wrap"
+                        style={{ cursor: 'pointer' }}
+                        onClick={(e) => {
+                          if (searchUser.avatarUrl || searchUser.avatar) {
+                            openAvatarOrStory(e, searchUser, false);
+                          } else {
+                            viewPublicProfile(searchUser._id, true);
+                          }
+                        }}
+                      >
                         <div className="user-avatar-small">
                           {searchUser.avatarUrl ? <img src={searchUser.avatarUrl} alt='avatar' /> : searchUser.username.charAt(0).toUpperCase()}
                         </div>
                         {isOnline && <span className="search-online-dot" />}
                       </div>
-                      <div className="user-names">
+                      <div className="user-names" onClick={() => viewPublicProfile(searchUser._id, true)} style={{ cursor: 'pointer' }}>
                         <span className="user-username">@{searchUser.username}</span>
                         <span className="user-id">{formatCount(followerCount)} {followerCount === 1 ? 'follower' : 'followers'} · ID: {searchUser.uniqueId}</span>
                       </div>
