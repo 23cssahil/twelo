@@ -1,3 +1,4 @@
+﻿import RoomsHub from './RoomsHub';
 import StoryAudioTrimmer from './StoryAudioTrimmer';
 import StoryMusicModal from "./StoryMusicModal";
 import StoryMusicTrimmer from './StoryMusicTrimmer';
@@ -108,7 +109,7 @@ const CHAT_THEMES = [
   {"id":"luxury_gold","name":"Luxury Gold","bg":"#1c1917 url(\"data:image/svg+xml,%3Csvg%20width%3D%2260%22%20height%3D%2260%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M%2030%200%20L%2060%2030%20L%2030%2060%20L%200%2030%20Z%22%20fill%3D%22none%22%20stroke%3D%22%23d4af37%22%20stroke-width%3D%220.5%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2230%22%20r%3D%2210%22%20fill%3D%22none%22%20stroke%3D%22%23d4af37%22%20stroke-width%3D%220.5%22%20opacity%3D%220.3%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2230%22%20r%3D%222%22%20fill%3D%22%23d4af37%22%20opacity%3D%220.5%22%2F%3E%3C%2Fsvg%3E\") repeat","preview":"#1c1917 url(\"data:image/svg+xml,%3Csvg%20width%3D%2260%22%20height%3D%2260%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M%2030%200%20L%2060%2030%20L%2030%2060%20L%200%2030%20Z%22%20fill%3D%22none%22%20stroke%3D%22%23d4af37%22%20stroke-width%3D%220.5%22%20opacity%3D%220.4%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2230%22%20r%3D%2210%22%20fill%3D%22none%22%20stroke%3D%22%23d4af37%22%20stroke-width%3D%220.5%22%20opacity%3D%220.3%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2230%22%20r%3D%222%22%20fill%3D%22%23d4af37%22%20opacity%3D%220.5%22%2F%3E%3C%2Fsvg%3E\") repeat"}
 ];
 import Peer from 'simple-peer';
-// Globe and THREE.js removed — replaced by lightweight Match button
+// Globe and THREE.js removed â€” replaced by lightweight Match button
 
 import { AuthContext, SocketContext } from '../App';
 import ReactCrop from 'react-image-crop';
@@ -121,7 +122,7 @@ const SAMPLE_SONGS = [
 ];
 
 const CoinSVG = ({ size = 18, style = {} }) => (
-  <span style={{ fontSize: `${size}px`, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...style }}>🪙</span>
+  <span style={{ fontSize: `${size}px`, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...style }}>ðŸª™</span>
 );
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
@@ -184,8 +185,8 @@ async function subscribeWebPush(API_URL, token) {
 
 // Emoji shown in the long-press reaction picker. The heart is also the double-tap
 // default. Kept small and expressive (WhatsApp-style) so it fits on one mobile row.
-const REACTION_EMOJIS = ['❤️', '👍', '😂', '', '😢', ''];
-const DEFAULT_REACTION = '❤️';
+const REACTION_EMOJIS = ['â¤ï¸', 'ðŸ‘', 'ðŸ˜‚', '', 'ðŸ˜¢', ''];
+const DEFAULT_REACTION = 'â¤ï¸';
 
 
   const groupStoriesByDay = (stories) => {
@@ -208,15 +209,15 @@ const DEFAULT_REACTION = '❤️';
       return String.fromCodePoint(...codePoints);
     } catch (e) {}
   }
-  if (!countryName) return '🌍';
+  if (!countryName) return 'ðŸŒ';
   const flags = {
-    'India': '🇮🇳', 'USA': '🇺🇸', 'UK': '🇬🇧', 'Canada': '🇨🇦',
-    'Australia': '🇦🇺', 'Germany': '🇩🇪', 'France': '🇫🇷',
-    'Japan': '🇯🇵', 'Brazil': '🇧🇷', 'Indonesia': '🇮🇩',
-    'Pakistan': '🇵🇰', 'Bangladesh': '🇧🇩', 'Nepal': '🇳🇵',
-    'Sri Lanka': '🇱🇰', 'Russia': '🇷🇺', 'China': '🇨🇳'
+    'India': 'ðŸ‡®ðŸ‡³', 'USA': 'ðŸ‡ºðŸ‡¸', 'UK': 'ðŸ‡¬ðŸ‡§', 'Canada': 'ðŸ‡¨ðŸ‡¦',
+    'Australia': 'ðŸ‡¦ðŸ‡º', 'Germany': 'ðŸ‡©ðŸ‡ª', 'France': 'ðŸ‡«ðŸ‡·',
+    'Japan': 'ðŸ‡¯ðŸ‡µ', 'Brazil': 'ðŸ‡§ðŸ‡·', 'Indonesia': 'ðŸ‡®ðŸ‡©',
+    'Pakistan': 'ðŸ‡µðŸ‡°', 'Bangladesh': 'ðŸ‡§ðŸ‡©', 'Nepal': 'ðŸ‡³ðŸ‡µ',
+    'Sri Lanka': 'ðŸ‡±ðŸ‡°', 'Russia': 'ðŸ‡·ðŸ‡º', 'China': 'ðŸ‡¨ðŸ‡³'
   };
-  return flags[countryName] || '🌍';
+  return flags[countryName] || 'ðŸŒ';
 };
 
 // Read-only date formatter for the Account Info panel (e.g. "21 Sep 2026").
@@ -262,7 +263,7 @@ const AdsterraBanner = () => {
 };
 
 // Adsterra banner zone used by the random-chat interstitial AND the Coins "Watch & Earn" modal.
-// The original dedicated 300x250 display zone (b0dd… @ highrevenueformat.com) went inactive on
+// The original dedicated 300x250 display zone (b0ddâ€¦ @ highrevenueformat.com) went inactive on
 // Adsterra's side (stopped serving), so both placements were blank. Pointed at the zone that is
 // confirmed live (the same one Home/Stories uses). Replace with a fresh 300x250 Display Banner
 // zone from the Adsterra dashboard and update these two constants whenever it changes.
@@ -311,19 +312,19 @@ const InterstitialAd = ({ onClose }) => {
 
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10006, background: 'rgba(0,0,0,0.95)', display: 'flex', flexDirection: 'column' }}>
-      {/* Fixed header — always sits above the ad so the close control is never covered */}
+      {/* Fixed header â€” always sits above the ad so the close control is never covered */}
       <div style={{ flexShrink: 0, position: 'relative', zIndex: 2, width: '100%', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', background: 'rgba(0,0,0,0.6)' }}>
         <span style={{ color: '#888', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Sponsored</span>
         {secs > 0
           ? <span style={{ color: '#888', fontSize: '0.8rem' }}>Close in {secs}s</span>
-          : <button onClick={onClose} style={{ background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', borderRadius: '20px', padding: '6px 16px', cursor: 'pointer', fontSize: '0.9rem', lineHeight: 1 }}>✕</button>}
+          : <button onClick={onClose} style={{ background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', borderRadius: '20px', padding: '6px 16px', cursor: 'pointer', fontSize: '0.9rem', lineHeight: 1 }}>âœ•</button>}
       </div>
-      {/* Bounded ad area — clipped so a tall/wide native banner can't push the buttons off-screen */}
+      {/* Bounded ad area â€” clipped so a tall/wide native banner can't push the buttons off-screen */}
       <div style={{ flex: 1, minHeight: 0, position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', padding: '12px' }}>
         <div ref={adHostRef} style={{ width: '100%', maxWidth: '320px', maxHeight: '100%', overflow: 'hidden', display: 'flex', justifyContent: 'center' }}></div>
-        {adLoading && <span style={{ position: 'absolute', color: '#888', fontSize: '0.9rem' }}>Loading Ad…</span>}
+        {adLoading && <span style={{ position: 'absolute', color: '#888', fontSize: '0.9rem' }}>Loading Adâ€¦</span>}
       </div>
-      {/* Fixed footer — Continue button always visible once the countdown ends */}
+      {/* Fixed footer â€” Continue button always visible once the countdown ends */}
       <div style={{ flexShrink: 0, position: 'relative', zIndex: 2, width: '100%', boxSizing: 'border-box', display: 'flex', justifyContent: 'center', padding: '16px', background: 'rgba(0,0,0,0.6)' }}>
         {secs <= 0 && (
           <button onClick={onClose} style={{ background: 'var(--brand-blue)', border: 'none', color: '#fff', borderRadius: '24px', padding: '10px 34px', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600 }}>Continue</button>
@@ -477,8 +478,8 @@ const StorySlide = ({
   // that would toggle the like back off before the optimistic state lands.
   const tapNavTimerRef = React.useRef(null);
   const lastLikeAtRef = React.useRef(0);
-  // 🖼 Image-story timing lives here and paints the progress bar directly through a ref.
-  // The old design kept storyProgress in Dashboard state and bumped it every 100ms —
+  // ðŸ–¼ Image-story timing lives here and paints the progress bar directly through a ref.
+  // The old design kept storyProgress in Dashboard state and bumped it every 100ms â€”
   // re-rendering the entire 10k-line Dashboard ten times per second, which is what made
   // the viewer feel heavy/laggy on Android.
   const barFillRef = React.useRef(null);
@@ -491,7 +492,7 @@ const StorySlide = ({
 
   const localAudioRef = React.useRef(null);
 
-  // 🎵 Sync story audio with pause / resume state and preload next slides
+  // ðŸŽµ Sync story audio with pause / resume state and preload next slides
   React.useEffect(() => {
     if (isActiveSlide) {
       storyAudioRef.current = localAudioRef.current;
@@ -560,7 +561,7 @@ const StorySlide = ({
     // Cancel the pending single-tap navigation from the first click of this double-tap.
     if (tapNavTimerRef.current) { clearTimeout(tapNavTimerRef.current); tapNavTimerRef.current = null; }
 
-    // Like only if not already liked — and never twice inside 800ms (the optimistic
+    // Like only if not already liked â€” and never twice inside 800ms (the optimistic
     // likedBy update may not have landed yet, and a second toggle would unlike it).
     const myId = user?._id || user?.id;
     const isLiked = story.likedBy?.some(u => u._id === myId || u === myId);
@@ -579,7 +580,7 @@ const StorySlide = ({
 
   // Drive the image-story timer for the active slide (progress painted via barFillRef,
   // no React state involved). Hold-pause and the views modal freeze the timer; with the
-  // share sheet open the story loops in the background — same rules as before.
+  // share sheet open the story loops in the background â€” same rules as before.
   React.useEffect(() => {
     if (!isActiveSlide || !story || story.mediaType === 'video') return;
     const durationSec = story.song?.duration || 5;
@@ -641,7 +642,7 @@ const StorySlide = ({
           </div>
         </div>
       )}
-      {/* Progress Bars — the active fill is updated imperatively (barFillRef) by the
+      {/* Progress Bars â€” the active fill is updated imperatively (barFillRef) by the
           story timer / video timeupdate, so ticking progress never re-renders React. */}
       <div style={{ display: 'flex', gap: '5px', padding: '15px 10px 5px', position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }}>
         {group.stories.map((s, i) => (
@@ -709,11 +710,11 @@ const StorySlide = ({
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', overflow: 'hidden' }}>
               <span style={{ color: '#ddd', fontSize: '0.8rem', textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden', flexShrink: 1 }}>{group.user.country || 'Earth'}</span>
-              <span style={{ color: '#aaa', fontSize: '0.8rem', flexShrink: 0 }}>•</span>
+              <span style={{ color: '#aaa', fontSize: '0.8rem', flexShrink: 0 }}>â€¢</span>
               <span style={{ color: '#aaa', fontSize: '0.8rem', flexShrink: 0, textOverflow: 'ellipsis', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                 {new Date(story.createdAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
               </span>
-              <span style={{ color: '#aaa', fontSize: '0.8rem', flexShrink: 0 }}>•</span>
+              <span style={{ color: '#aaa', fontSize: '0.8rem', flexShrink: 0 }}>â€¢</span>
               <span style={{ 
                 color: story.visibility === 'custom' ? '#1cf23b' : (story.visibility === 'followers' ? '#ff3366' : '#00ffff'), 
                 fontSize: '0.7rem', 
@@ -768,7 +769,7 @@ const StorySlide = ({
               }
             }}
             onTimeUpdate={(e) => {
-              // Paint straight onto the bar — no setState, no Dashboard re-render per frame.
+              // Paint straight onto the bar â€” no setState, no Dashboard re-render per frame.
               if (isActiveSlide && barFillRef.current && e.target.duration) {
                 barFillRef.current.style.width = ((e.target.currentTime / e.target.duration) * 100) + '%';
               }
@@ -787,7 +788,7 @@ const StorySlide = ({
           />
         )}
 
-        {/* 👇 Background Music Player with Trim & Loop */}
+        {/* ðŸ‘‡ Background Music Player with Trim & Loop */}
         {(story.song?.audioUrl || story.songUrl) && (
           <audio
             ref={localAudioRef}
@@ -1021,14 +1022,14 @@ const StorySlide = ({
   );
 };
 // "People online" pill near the moon on Home. It reflects users actually INSIDE match
-// rooms (server's `in_room_count` — 2 per matched pair, 1 per AI-companion chat), NOT
+// rooms (server's `in_room_count` â€” 2 per matched pair, 1 per AI-companion chat), NOT
 // merely connected users. Under 8 in-room it shows a fake gently-fluctuating number
-// (2000–4999); at 8+ it shows 5891 + in-room users, nudged ±2 (never below the 5899
+// (2000â€“4999); at 8+ it shows 5891 + in-room users, nudged Â±2 (never below the 5899
 // floor). Kept as its own memoized component so the 2.5s "aliveness" tick only re-renders
 // this tiny label instead of the whole 10k-line Dashboard tree every few seconds.
 const OnlineCounterLabel = React.memo(function OnlineCounterLabel({ inRoomCount }) {
   const [fakeOnline, setFakeOnline] = useState(() => 2600 + Math.floor(Math.random() * 1600));
-  const [realJitter, setRealJitter] = useState(0); // ±2 nudge for real mode, same tick
+  const [realJitter, setRealJitter] = useState(0); // Â±2 nudge for real mode, same tick
   useEffect(() => {
     const id = setInterval(() => {
       setFakeOnline(prev => {
@@ -1306,7 +1307,7 @@ export default function Dashboard() {
   useEffect(() => { videoRoomIdRef.current = videoRoomId; }, [videoRoomId]);
 
   // Leaving video mode entirely: release the camera/mic (kills the green recording dot),
-  // close the peer connection, and tell the server so the partner is dropped too — instead
+  // close the peer connection, and tell the server so the partner is dropped too â€” instead
   // of silently leaving the call running underneath the text UI.
   const exitVideoMode = () => {
     socket.emit('cancel_video_match', { userId: user?.id || user?._id });
@@ -1437,9 +1438,9 @@ export default function Dashboard() {
   // tab counts as "online" and the server skips the push, so background tabs receive
   // nothing (the exact "site pe notification nahi aata" complaint).
   // On native the WebView freezes JS when the app goes to background, and visibilitychange
-  // is unreliable there — Capacitor's pause/resume/appStateChange events are the reliable
+  // is unreliable there â€” Capacitor's pause/resume/appStateChange events are the reliable
   // signal, and we must report BEFORE the JS context is frozen (else the socket lingers
-  // "online+visible" and every chat push is skipped — the exact APK complaint).
+  // "online+visible" and every chat push is skipped â€” the exact APK complaint).
   useEffect(() => {
     if (!socket) return;
     let nativePaused = false;
@@ -1584,7 +1585,7 @@ export default function Dashboard() {
 
   // Watch & Earn: show a real Adsterra banner inside the reward modal (fresh on every open),
   // using the same proven in-page invocation as Home/Stories (no window.atOptions iframe
-  // override — that format mismatch served a blank ad). The 15s countdown still grants 5 coins.
+  // override â€” that format mismatch served a blank ad). The 15s countdown still grants 5 coins.
   useEffect(() => {
     if (!showAdModal) return undefined;
     const host = watchAdHostRef.current;
@@ -1790,7 +1791,7 @@ export default function Dashboard() {
   const [coins, setCoins] = useState(0);
   const [isSearchingRandom, setIsSearchingRandom] = useState(false);
   const [randomSearchTimer, setRandomSearchTimer] = useState(0);
-  const [matchWaiting, setMatchWaiting] = useState(false); // true once the 3→0 countdown ends and we're in the waiting queue (count-up)
+  const [matchWaiting, setMatchWaiting] = useState(false); // true once the 3â†’0 countdown ends and we're in the waiting queue (count-up)
   const [matchFailed, setMatchFailed] = useState(false);
   const [matchFoundData, setMatchFoundData] = useState(null);
   const [showMatchCard, setShowMatchCard] = useState(false);
@@ -1836,10 +1837,10 @@ export default function Dashboard() {
   const [currentStoryUserIndex, setCurrentStoryUserIndex] = useState(0);
   const [currentStoryIndex, setCurrentStoryIndex] = useState(0);
 
-  // ── Story tray: shared ring-state helpers + memoized lookups ──
+  // â”€â”€ Story tray: shared ring-state helpers + memoized lookups â”€â”€
   // The unseen / close-friend / ring-color logic used to be copy-pasted in three places
   // (story tray, chat list rows, active-chat header) and each chat row did an O(n) findIndex
-  // (O(n²) overall). Centralised here so there is one source of truth and lookups are O(1).
+  // (O(nÂ²) overall). Centralised here so there is one source of truth and lookups are O(1).
   const storyBarRef = useRef(null);
   const [storiesLoading, setStoriesLoading] = useState(true);
   const currentUserIdStr = String(user?._id || user?.id || '');
@@ -2064,11 +2065,11 @@ export default function Dashboard() {
 
   // The visible "people online" number is rendered by <OnlineCounterLabel> (its own
   // memoized component) so the 2.5s aliveness tick doesn't re-render this whole tree.
-  // Only the real in-room count — a rare socket event — is held here and passed down.
+  // Only the real in-room count â€” a rare socket event â€” is held here and passed down.
   const [inRoomCount, setInRoomCount] = useState(0);
   // O(1) membership lookups (industry-standard pattern): replace O(n) Array.includes()
   // scans in list-render hot paths (search rows, chat list, profiles). Set.has() is
-  // exactly equivalent to includes() for primitive ids, so results are unchanged — only faster.
+  // exactly equivalent to includes() for primitive ids, so results are unchanged â€” only faster.
   const onlineUsersSet = useMemo(() => new Set(onlineUsers), [onlineUsers]);
   const followingSet = useMemo(() => new Set(profileStats?.following || []), [profileStats]);
   const [unreadMessages, setUnreadMessages] = useState({});
@@ -2246,7 +2247,7 @@ export default function Dashboard() {
   useEffect(() => {
     const checkPushStatus = async () => {
       try {
-        // Native (Capacitor) app: web-push service workers don't exist here — push is
+        // Native (Capacitor) app: web-push service workers don't exist here â€” push is
         // delivered through FCM. Reflect the OS permission + the user's stored choice.
         if (isNativeApp()) {
           const perm = await getNativePushStatus();
@@ -2414,7 +2415,7 @@ export default function Dashboard() {
       setShowPushNag(false);
       if (r === 'subscribed') {
         setPushNotifEnabled(true);
-        showToastMsg('Notifications enabled — you\'ll now get message & activity alerts.', 'success');
+        showToastMsg('Notifications enabled â€” you\'ll now get message & activity alerts.', 'success');
       } else if (r === 'denied') {
         showToastMsg('Notifications are blocked. Allow them from the browser site settings.', 'error');
       } else {
@@ -2426,7 +2427,7 @@ export default function Dashboard() {
     if (result === 'granted') {
       setPushNotifEnabled(true);
       setShowPushNag(false);
-      showToastMsg('Notifications enabled — you\'ll now get message & activity alerts.', 'success');
+      showToastMsg('Notifications enabled â€” you\'ll now get message & activity alerts.', 'success');
       return;
     }
     // Not granted: permission is blocked at the OS level, so route to Settings.
@@ -2995,7 +2996,7 @@ export default function Dashboard() {
   }, [storyViewerActive, currentStoryUserIndex, currentStoryIndex, groupedStories, everyoneStories, activeTab, user, token, profileStoryGroups]);
 
   // ---- Passive device fingerprint (sent once per app open; nothing is asked from the
-  // user — only what the browser/WebView exposes for free). Stored server-side in the
+  // user â€” only what the browser/WebView exposes for free). Stored server-side in the
   // user doc (deviceInfo + deviceHistory) for abuse defence / legal evidence.
   const sendDeviceData = async () => {
     try {
@@ -3087,8 +3088,8 @@ export default function Dashboard() {
   };
 
   // NOTE: image-story progress/advance timing now lives inside StorySlide and paints
-  // the bar via a ref — a 100ms setStoryProgress state tick here used to re-render the
-  // whole Dashboard 10×/second and caused the story viewer lag.
+  // the bar via a ref â€” a 100ms setStoryProgress state tick here used to re-render the
+  // whole Dashboard 10Ã—/second and caused the story viewer lag.
 
   useEffect(() => {
     if (storyVideoRef.current) {
@@ -3173,7 +3174,7 @@ export default function Dashboard() {
             if (prev.some(m => String(m._id) === String(msg._id))) return prev;
             return [...prev, msg];
           });
-          // Do NOT auto-mark view-once messages as viewed — user must click "View Photo" first
+          // Do NOT auto-mark view-once messages as viewed â€” user must click "View Photo" first
           if (!msg.isViewOnce) {
             socket.emit('mark_viewed', { messageId: msg._id, receiverId: user.id, senderId: msg.sender });
           }
@@ -3211,7 +3212,7 @@ export default function Dashboard() {
     socket.on('message_deleted', ({ messageId, type }) => {
       setMessages(prev => {
         if (type === 'everyone') {
-          return prev.map(m => m._id === messageId ? { ...m, isDeletedForEveryone: true, message: '🚫 This message was deleted', messageType: 'text' } : m);
+          return prev.map(m => m._id === messageId ? { ...m, isDeletedForEveryone: true, message: 'ðŸš« This message was deleted', messageType: 'text' } : m);
         } else {
           return prev.filter(m => m._id !== messageId);
         }
@@ -3232,7 +3233,7 @@ export default function Dashboard() {
     // Server refused to deliver a message because one side blocked the other.
     socket.on('message_blocked', ({ tempId, reason }) => {
       if (tempId) setMessages(prev => prev.filter(m => m._id !== tempId && m.tempId !== tempId));
-      showToastMsg(reason === 'blocked_by_receiver' ? "Can't send — you can't message this user." : "This chat is blocked. Unblock them to send messages.", 'error');
+      showToastMsg(reason === 'blocked_by_receiver' ? "Can't send â€” you can't message this user." : "This chat is blocked. Unblock them to send messages.", 'error');
     });
 
     socket.on('request_accepted_alert', () => {
@@ -3308,7 +3309,7 @@ export default function Dashboard() {
 
     socket.on('call_ended', () => {
       finalizeCallLog();
-      // Use ref to avoid stale closure — always calls the latest version
+      // Use ref to avoid stale closure â€” always calls the latest version
       if (endCallQuietlyRef.current) endCallQuietlyRef.current();
       else {
         // Fallback: directly reset all call states
@@ -3698,13 +3699,13 @@ export default function Dashboard() {
 
     let interval;
     if (isSearchingRandom && !matchWaiting && randomSearchTimer > 0) {
-      // Initial 3→0 "matching" countdown.
+      // Initial 3â†’0 "matching" countdown.
       interval = setInterval(() => setRandomSearchTimer(prev => prev - 1), 1000);
     } else if (isSearchingRandom && !matchWaiting && randomSearchTimer === 0) {
-      // Countdown finished but no partner yet → enter the waiting queue and count UP.
+      // Countdown finished but no partner yet â†’ enter the waiting queue and count UP.
       setMatchWaiting(true);
     } else if (isSearchingRandom && matchWaiting) {
-      // Waiting for an admin to connect: count elapsed seconds (1,2,3…). The backend
+      // Waiting for an admin to connect: count elapsed seconds (1,2,3â€¦). The backend
       // cancels the search (emits cancel_search) if nobody intercepts within 30s.
       interval = setInterval(() => setRandomSearchTimer(prev => prev + 1), 1000);
     }
@@ -3722,7 +3723,7 @@ export default function Dashboard() {
       // Re-sync the chat list the instant the socket (re)connects. Messages that landed
       // while the app was frozen in the background have no live event on resume, so
       // without this the unread/message only shows up after the next poll cycle or the
-      // receive debounce — the "5-10s late inside the app" complaint.
+      // receive debounce â€” the "5-10s late inside the app" complaint.
       fetchRecentChats();
       if (activeChatUserRef.current) {
         fetchMessages(activeChatUserRef.current._id, null);
@@ -3773,7 +3774,7 @@ export default function Dashboard() {
           // Only auto-follow to the bottom for the normal friend chat when the user is
           // already at the bottom (or it's their own outgoing message / a freshly opened
           // chat). If they scrolled up to read history, an incoming message must NOT yank
-          // them down — instead we surface the jump-to-latest button with a count.
+          // them down â€” instead we surface the jump-to-latest button with a count.
           const myId = user?.id || user?._id;
           const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
           const lastIsMine = !!lastMsg && String(lastMsg.sender) === String(myId);
@@ -4297,7 +4298,7 @@ export default function Dashboard() {
         setPublicProfileData(data);
         
         // Record search history if viewing from search (use the value captured
-        // before setActiveTab above — reading activeTab after the await is stale).
+        // before setActiveTab above â€” reading activeTab after the await is stale).
         if (cameFromSearch) {
           fetch(`${API_URL}/api/users/search-history/${targetId}`, { 
             method: 'POST', 
@@ -4467,7 +4468,7 @@ export default function Dashboard() {
           title: type.charAt(0).toUpperCase() + type.slice(1),
           users: data.users || [],
           // Switching lists via the inline tabs re-enters this function while already
-          // on 'connections' — keep the ORIGINAL entry page so Back still lands right.
+          // on 'connections' â€” keep the ORIGINAL entry page so Back still lands right.
           returnTab: activeTab === 'connections' ? (connectionsPage.returnTab || 'profile') : (activeTab === 'publicProfile' ? 'publicProfile' : 'profile'),
           userId,
           total: data.total || 0
@@ -4796,7 +4797,7 @@ const handleStoryUpload = async () => {
             visibility: storyVisibility,
             allowedUsers: storyVisibility === 'custom' ? selectedCloseFriends : [],
             songUrl: selectedStorySongData?.audioUrl || selectedSongUrl || null,
-            // 👇 Naya complete song object backend ko bhej rahe hain
+            // ðŸ‘‡ Naya complete song object backend ko bhej rahe hain
             song: selectedStorySongData ? {
               audioUrl: selectedStorySongData.audioUrl,
               title: selectedStorySongData.title,
@@ -4816,7 +4817,7 @@ const handleStoryUpload = async () => {
           setStoryEditorOpen(false);
           setStoryFile(null);
           
-          // ✅ Music states reset
+          // âœ… Music states reset
           setSelectedSongUrl('');
           setSelectedStorySongData(null);
           setSongTrimSettings({ startTime: 0, durationLimit: 15 });
@@ -5366,7 +5367,7 @@ const handleStoryUpload = async () => {
       // Optimistic UI update for instant feedback
       setMessages(prev => {
         if (type === 'everyone') {
-          return prev.map(m => m._id === contextMenu.msgId ? { ...m, isDeletedForEveryone: true, message: '🚫 This message was deleted', messageType: 'text' } : m);
+          return prev.map(m => m._id === contextMenu.msgId ? { ...m, isDeletedForEveryone: true, message: 'ðŸš« This message was deleted', messageType: 'text' } : m);
         } else {
           return prev.filter(m => m._id !== contextMenu.msgId);
         }
@@ -5382,7 +5383,7 @@ const handleStoryUpload = async () => {
         tempId, 
         senderId: user.id || user._id, 
         receiverId: activeChatUser._id, 
-        messageText: '📸 Took a screenshot', 
+        messageText: 'ðŸ“¸ Took a screenshot', 
         messageType: 'screenshot', 
         fileUrl: null, 
         replyTo: null 
@@ -5392,7 +5393,7 @@ const handleStoryUpload = async () => {
         _id: tempId,
         sender: user.id, 
         receiver: activeChatUser._id, 
-        message: '📸 Took a screenshot', 
+        message: 'ðŸ“¸ Took a screenshot', 
         replyTo: null,
         messageType: 'screenshot',
         isDelivered: false,
@@ -5404,7 +5405,7 @@ const handleStoryUpload = async () => {
   // Long-press / swipe-to-reply. NOTE: this used to fire sendScreenshotNotification()
   // whenever 3+ fingers touched a bubble. A browser cannot observe an OS screenshot,
   // so that was a guess - and a wrong one: a normal 3-finger touch, palm touch or
-  // pinch announced "📸 took a screenshot" in the chat. Screenshot notices now come
+  // pinch announced "ðŸ“¸ took a screenshot" in the chat. Screenshot notices now come
   // only from the real capture events below (PrintScreen / Mac shortcuts).
   const handleTouchStart = (e, msg) => {
     // Ignore secondary fingers so multi-touch never starts a ghost swipe/long-press.
@@ -5508,9 +5509,9 @@ const handleStoryUpload = async () => {
         const m = Math.floor(dur / 60);
         const s = dur % 60;
         const durStr = m > 0 ? `${m}m ${s}s` : `${s}s`;
-        logCallMessage(activeCallTargetRef.current, `📞 Call Ended (${durStr})`);
+        logCallMessage(activeCallTargetRef.current, `ðŸ“ž Call Ended (${durStr})`);
       } else {
-        logCallMessage(activeCallTargetRef.current, '📞 Call Ended');
+        logCallMessage(activeCallTargetRef.current, 'ðŸ“ž Call Ended');
       }
     }
     isCallerRef.current = false;
@@ -5594,9 +5595,9 @@ const handleStoryUpload = async () => {
 
   // Notification deep-link: tapping a message notification (FCM or web push) lands the
   // user straight in that conversation. The target arrives through three paths:
-  //  (a) ?chat=<id> URL param  — web-push click when the app was not already open,
-  //  (b) 'twelo-push-navigate' — native tap while the JS process is alive,
-  //  (c) PENDING_PUSH_URL_KEY  — native cold start (stored by nativePush before boot).
+  //  (a) ?chat=<id> URL param  â€” web-push click when the app was not already open,
+  //  (b) 'twelo-push-navigate' â€” native tap while the JS process is alive,
+  //  (c) PENDING_PUSH_URL_KEY  â€” native cold start (stored by nativePush before boot).
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
@@ -5701,7 +5702,7 @@ const handleStoryUpload = async () => {
         }
       });
 
-      logCallMessage(targetUserId, isVideo ? '📞 Started a Video Call' : '📞 Started a Voice Call');
+      logCallMessage(targetUserId, isVideo ? 'ðŸ“ž Started a Video Call' : 'ðŸ“ž Started a Voice Call');
 
       peer.on('signal', (data) => {
         socket.emit('call_user', {
@@ -5849,7 +5850,7 @@ const handleStoryUpload = async () => {
       ringtoneOutRef.current.src = '';
       setTimeout(() => { if (ringtoneOutRef.current) ringtoneOutRef.current.src = '/ringtone.wav'; }, 500);
     }
-    // Destroy peer connection safely — grab ref first, null it, then destroy
+    // Destroy peer connection safely â€” grab ref first, null it, then destroy
     const peer = connectionRef.current;
     connectionRef.current = null;
     if (peer) { try { peer.destroy(); } catch(e) {} }
@@ -5875,7 +5876,7 @@ const handleStoryUpload = async () => {
     try {
       const newMode = currentFacingMode === 'user' ? 'environment' : 'user';
 
-      // ✅ FIX: Pehle purana track stop karo, PHIR naya stream maango
+      // âœ… FIX: Pehle purana track stop karo, PHIR naya stream maango
       // Agar purana track chal raha hai to browser NotReadableError deta hai
       const oldVideoTrack = localStreamRef.current.getVideoTracks()[0];
       if (oldVideoTrack) {
@@ -5944,7 +5945,7 @@ const handleStoryUpload = async () => {
       console.error('Failed to switch camera:', e);
       // User ko friendly message dikhao sirf agar zaruri ho
       if (e.name === 'NotReadableError' || e.name === 'NotAllowedError') {
-        alert(`Camera switch failed: ${e.name} — Please check camera permissions or try again.`);
+        alert(`Camera switch failed: ${e.name} â€” Please check camera permissions or try again.`);
       }
     }
   };
@@ -6140,10 +6141,10 @@ const handleStoryUpload = async () => {
     maybeShowInterstitial();
   };
 
-  // ── Android hardware BACK button ───────────────────────────────────────────
+  // â”€â”€ Android hardware BACK button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Stops two ad-revenue leaks: (1) backing out of a stranger chat used to skip the
-  // interstitial entirely — now it runs the same leave flow that fires the ad; (2)
-  // pressing back WHILE an ad/reward modal is up used to dismiss it — that press is
+  // interstitial entirely â€” now it runs the same leave flow that fires the ad; (2)
+  // pressing back WHILE an ad/reward modal is up used to dismiss it â€” that press is
   // now swallowed until the ad's own close control is used.
   const adGuardRefs = useRef({ showInterstitial: false, showAdModal: false, anonActive: false, leave: null });
   adGuardRefs.current.showInterstitial = showInterstitial;
@@ -6199,7 +6200,7 @@ const handleStoryUpload = async () => {
     setMatchFailed(false);
   };
 
-  // Globe removed — replaced by Match button
+  // Globe removed â€” replaced by Match button
 
   const timeSince = (date) => {
     if (!date) return 'a while ago';
@@ -6411,7 +6412,7 @@ const handleStoryUpload = async () => {
                               </span>
                             ) : (
                               <span className="everyone-story-badge">
-                                {hasVideo ? '▶ ' : ''}{storyCount > 1 ? `${storyCount}` : '1'}
+                                {hasVideo ? 'â–¶ ' : ''}{storyCount > 1 ? `${storyCount}` : '1'}
                               </span>
                             )}
                           </div>
@@ -6499,7 +6500,7 @@ const handleStoryUpload = async () => {
                       borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                       boxShadow: '0 4px 10px rgba(0,0,0,0.5)'
                     }}
-                  >✕</button>
+                  >âœ•</button>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <span style={{ color: '#aaa', fontSize: '0.8rem', fontWeight: 'bold' }}>Sponsored Ad</span>
                   </div>
@@ -6516,7 +6517,7 @@ const handleStoryUpload = async () => {
                 pointerEvents: 'none', zIndex: 5, gap: '12px'
               }}
             >
-              {/* MATCH launcher circle — unified into this centered column so the gap
+              {/* MATCH launcher circle â€” unified into this centered column so the gap
                   between the circle and the filter/status stays a fixed size on phone AND
                   laptop (no overlap, no huge gap), and the circle remains visible while
                   searching instead of disappearing. */}
@@ -6562,7 +6563,7 @@ const handleStoryUpload = async () => {
               {isSearchingRandom && (
                 <div style={{ pointerEvents: 'auto', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                   <div className="match-timer">{randomSearchTimer}s</div>
-                  <div className="search-text">{matchWaiting ? 'You are in the waiting queue — a partner will connect shortly…' : 'Looking for someone in the universe...'}</div>
+                  <div className="search-text">{matchWaiting ? 'You are in the waiting queue â€” a partner will connect shortlyâ€¦' : 'Looking for someone in the universe...'}</div>
                   <button
                     onClick={(e) => { e.stopPropagation(); setIsSearchingRandom(false); setMatchWaiting(false); setRandomSearchTimer(3); if (socket) socket.emit('cancel_search', user.id); }}
                     style={{ padding: '8px 20px', borderRadius: '20px', border: '1px solid rgba(255,100,100,0.5)', background: 'rgba(255,50,50,0.2)', color: '#ff6b6b', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.9rem' }}
@@ -6614,7 +6615,7 @@ const handleStoryUpload = async () => {
         return (
           <div className="chat-container">
             {/* Inline zIndex was 40 here, which sank the fixed mobile overlay below the
-                sticky app header (z 50) and hid the partner name bar — friend chat (see
+                sticky app header (z 50) and hid the partner name bar â€” friend chat (see
                 case 'messages') only sets position, letting the CSS z-index 60 apply. */}
             <div className="chat-area" style={{ position: 'relative' }}>
               <div className="chat-room-header">
@@ -6643,7 +6644,7 @@ const handleStoryUpload = async () => {
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{anonymousPartnerName}</span>
                     </span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <span style={{ flexShrink: 0 }}>{getFlagEmoji(anonymousPartnerCountry, anonymousPartnerCountryCode) || '🌍'}</span>
+                      <span style={{ flexShrink: 0 }}>{getFlagEmoji(anonymousPartnerCountry, anonymousPartnerCountryCode) || 'ðŸŒ'}</span>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{anonymousPartnerCountry}</span>
                     </span>
                   </div>
@@ -6679,7 +6680,7 @@ const handleStoryUpload = async () => {
               <div className="chat-messages-area" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
                 {anonymousMessages.length === 0 && (
                   <div style={{ margin: 'auto', textAlign: 'center', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '24px' }}>
-                    <div style={{ fontSize: '2.6rem' }}>👋</div>
+                    <div style={{ fontSize: '2.6rem' }}>ðŸ‘‹</div>
                     <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>You're matched with {anonymousPartnerName}</div>
                     <div style={{ fontSize: '0.9rem' }}>from {anonymousPartnerCountry} &mdash; say hello to break the ice!</div>
                   </div>
@@ -6801,7 +6802,7 @@ const handleStoryUpload = async () => {
                 </form>
               ) : (
                 <div style={{ padding: '20px', paddingBottom: '24px', textAlign: 'center', color: 'var(--text-secondary)', background: 'var(--chat-messages-bg, rgba(255,192,203,0.08))', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ fontSize: '1.6rem' }}>💬</div>
+                  <div style={{ fontSize: '1.6rem' }}>ðŸ’¬</div>
                   <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Chat has ended</div>
                   {anonymousPartnerId && (
                     <button 
@@ -6848,7 +6849,7 @@ const handleStoryUpload = async () => {
                   <img src="/icon-192.png" alt="Twelo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%', background: '#000' }} />
                 </div>
                 <div className="user-names" style={{ flex: 1, marginLeft: '10px' }}>
-                  <span className="user-username" style={{ color: borderLeftColor }}>@twelo <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 'normal' }}>• Official</span>{!notif.read && <span style={unreadDot} />}</span>
+                  <span className="user-username" style={{ color: borderLeftColor }}>@twelo <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 'normal' }}>â€¢ Official</span>{!notif.read && <span style={unreadDot} />}</span>
                   <span className="user-id" style={{ fontSize: '0.8rem', lineHeight: '1.4', wordBreak: 'break-word', whiteSpace: 'pre-wrap', color: 'var(--text-primary)', marginTop: '4px', display: 'block' }}>
                     {renderMessageText(notif.message.length > 100 && !expandedAlerts.has(notif._id) ? notif.message.substring(0, 100) + '...' : notif.message, '#ef4444')}
                   </span>
@@ -6902,7 +6903,7 @@ const handleStoryUpload = async () => {
                 <div className="user-avatar-small">{(notif.type === 'anonymous_follow_request' || notif.type === 'anonymous_request_accepted' ? null : reqUser.avatarUrl) ? <img src={reqUser.avatarUrl} alt='avatar' /> : reqUser.username.charAt(0).toUpperCase()}</div>
                 <div className="user-names">
                   <span className="user-username">@{reqUser.username?.length > 10 ? reqUser.username.substring(0, 10) + '...' : reqUser.username}{unread && <span style={unreadDot} />}</span>
-                  <span className="user-id" style={{ fontSize: '0.8rem' }}>{text} · {timeSince(notif.createdAt)}</span>
+                  <span className="user-id" style={{ fontSize: '0.8rem' }}>{text} Â· {timeSince(notif.createdAt)}</span>
                 </div>
               </div>
               {['request_accepted', 'anonymous_request_accepted'].includes(notif.type) ? (
@@ -6943,7 +6944,7 @@ const handleStoryUpload = async () => {
                 </div>
                 <div className="user-names">
                   <span className="user-username">@{first.user?.username}{others > 0 && ` and ${others} other${others > 1 ? 's' : ''}`}</span>
-                  <span className="user-id" style={{ fontSize: '0.8rem' }}>started following you · {timeSince(first.createdAt)}</span>
+                  <span className="user-id" style={{ fontSize: '0.8rem' }}>started following you Â· {timeSince(first.createdAt)}</span>
                 </div>
               </div>
             </div>
@@ -7034,7 +7035,7 @@ const handleStoryUpload = async () => {
                   disabled={notifsFetching}
                   style={{ padding: '10px 24px', fontSize: '0.9rem', fontWeight: 600, cursor: notifsFetching ? 'default' : 'pointer', background: 'var(--hover-bg, rgba(128,128,128,0.15))', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '20px', opacity: notifsFetching ? 0.6 : 1 }}
                 >
-                  {notifsFetching ? 'Loading…' : 'Load more'}
+                  {notifsFetching ? 'Loadingâ€¦' : 'Load more'}
                 </button>
               </div>
             )}
@@ -7208,7 +7209,7 @@ const handleStoryUpload = async () => {
                       </div>
                       <div className="user-names" onClick={() => viewPublicProfile(searchUser._id, true)} style={{ cursor: 'pointer' }}>
                         <span className="user-username">@{searchUser.username}</span>
-                        <span className="user-id">{formatCount(followerCount)} {followerCount === 1 ? 'follower' : 'followers'} · ID: {searchUser.uniqueId}</span>
+                        <span className="user-id">{formatCount(followerCount)} {followerCount === 1 ? 'follower' : 'followers'} Â· ID: {searchUser.uniqueId}</span>
                       </div>
                     </div>
                     
@@ -7438,7 +7439,7 @@ const handleStoryUpload = async () => {
                       )}
                     </div>
                     <div style={{ fontSize: '0.85rem', color: onlineUsersSet.has(publicProfileData._id) ? '#2bd856' : 'var(--text-secondary)', marginTop: '8px' }}>
-                      {onlineUsersSet.has(publicProfileData._id) ? '🟢 Online' : `Last active: ${timeSince(publicProfileData.lastActive)}`}
+                      {onlineUsersSet.has(publicProfileData._id) ? 'ðŸŸ¢ Online' : `Last active: ${timeSince(publicProfileData.lastActive)}`}
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
@@ -7466,7 +7467,7 @@ const handleStoryUpload = async () => {
                   className="back-btn" 
                   style={{ border: 'none', background: 'none', fontSize: '1.5rem', cursor: 'pointer', alignSelf: 'flex-start', marginTop: '-16px', marginRight: '-10px' }}
                 >
-                  ✕
+                  âœ•
                 </button>
               </div>
               <div className="profile-info">
@@ -7478,12 +7479,12 @@ const handleStoryUpload = async () => {
                 {publicProfileData.age && publicProfileData.gender && (
                   <div className="profile-demographics" style={{ marginTop: 0, marginBottom: '8px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>🎂</span>
+                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>ðŸŽ‚</span>
                       <span>{publicProfileData.age} Yrs</span>
                     </div>
                     <div style={{ width: '1px', background: 'rgba(128,128,128,0.25)' }}></div>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textTransform: 'capitalize' }}>
-                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>{publicProfileData.gender === 'male' ? '👨' : '👩'}</span>
+                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>{publicProfileData.gender === 'male' ? 'ðŸ‘¨' : 'ðŸ‘©'}</span>
                       <span>{publicProfileData.gender}</span>
                     </div>
                   </div>
@@ -7525,7 +7526,7 @@ const handleStoryUpload = async () => {
                         ` and ${publicProfileData.mutualConnections.totalCount - 1} other${publicProfileData.mutualConnections.totalCount - 1 > 1 ? 's' : ''}`
                       }
                     </div>
-                    <div style={{ fontSize: '1.2rem', color: 'var(--text-secondary)' }}>›</div>
+                    <div style={{ fontSize: '1.2rem', color: 'var(--text-secondary)' }}>â€º</div>
                   </div>
                 )}
 
@@ -7715,7 +7716,7 @@ const handleStoryUpload = async () => {
                 <button type="button" className="tw-storybar-arrow tw-storybar-arrow-r" onClick={() => scrollStoryBar(1)} aria-label="Scroll stories right"><ChevronRight size={18} /></button>
 
                 <div className="story-bar-container tw-storybar" ref={storyBarRef}>
-                  {/* Your Story — merged create + view tile (self is not duplicated below). */}
+                  {/* Your Story â€” merged create + view tile (self is not duplicated below). */}
                   {(() => {
                     const a = analyzeStoryGroup(myStoryGroup);
                     const hasStory = !!myStoryGroup;
@@ -7734,7 +7735,7 @@ const handleStoryUpload = async () => {
                           </div>
                           {hasStory && a.total > 1 && <div className="tw-count">{a.total}</div>}
                         </div>
-                        <span className="tw-name">{storyUploading ? 'Posting…' : 'Your Story'}</span>
+                        <span className="tw-name">{storyUploading ? 'Postingâ€¦' : 'Your Story'}</span>
                       </div>
                     );
                   })()}
@@ -7746,7 +7747,7 @@ const handleStoryUpload = async () => {
                     </div>
                   ))}
 
-                  {/* Friends' stories — self is skipped (rendered as the tile above). */}
+                  {/* Friends' stories â€” self is skipped (rendered as the tile above). */}
                   {groupedStories.map((group) => {
                     if (String(group.user._id) === currentUserIdStr) return null;
                     const a = analyzeStoryGroup(group);
@@ -7763,7 +7764,7 @@ const handleStoryUpload = async () => {
                           </div>
                           {a.total > 1 && <div className="tw-count">{a.total}</div>}
                         </div>
-                        <span className="tw-name">{uname.length > 8 ? uname.substring(0, 8) + '…' : uname}</span>
+                        <span className="tw-name">{uname.length > 8 ? uname.substring(0, 8) + 'â€¦' : uname}</span>
                       </div>
                     );
                   })}
@@ -7775,7 +7776,7 @@ const handleStoryUpload = async () => {
                   const isOnline = onlineUsersSet.has(chatUser._id);
                   const unreadCount = unreadMessages[chatUser._id] || 0;
                   
-                  // Story ring for this chat user — shared helper + O(1) memoized lookup
+                  // Story ring for this chat user â€” shared helper + O(1) memoized lookup
                   // (was an inline O(n) findIndex per row + duplicated ring logic).
                   const chatUserIdx = storyIndexById.get(String(chatUser._id));
                   const chatUserStoryGroup = chatUserIdx != null ? groupedStories[chatUserIdx] : null;
@@ -7826,7 +7827,7 @@ const handleStoryUpload = async () => {
                         <span className="user-username">@{chatUser.username}</span>
                         {typingUsers[chatUser._id] ? (
                           <span style={{ fontSize: '0.78rem', color: 'var(--brand-blue, #0072ff)', fontWeight: 600 }}>
-                            typing…
+                            typingâ€¦
                           </span>
                         ) : (
                           <span style={{ fontSize: '0.78rem', color: isOnline ? '#34d399' : 'var(--chat-user-subtext, #94a3b8)', fontWeight: isOnline ? 500 : 'normal' }}>
@@ -7896,7 +7897,7 @@ const handleStoryUpload = async () => {
                         }}
                         style={{ border: 'none', background: 'transparent', fontSize: '1.2rem', cursor: 'pointer', marginRight: '8px' }}
                       >
-                        ←
+                        â†
                       </button>
                       {(() => {
                         // One lookup + shared ring helper (was three duplicate findIndex calls).
@@ -8121,7 +8122,7 @@ const handleStoryUpload = async () => {
                             }}>
                               <div className="reply-preview">
                                 <span className="reply-sender">{msg.replyTo.senderName}</span>
-                                <p>{msg.replyTo.messageText ? renderMessageText(msg.replyTo.messageText, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick, resolveMentionUser }) : (msg.replyTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</p>
+                                <p>{msg.replyTo.messageText ? renderMessageText(msg.replyTo.messageText, { linkColor: '#60a5fa', mentionColor: '#38bdf8', onMentionClick: handleMentionClick, resolveMentionUser }) : (msg.replyTo.messageType === 'image' ? 'ðŸ“· Photo' : 'ðŸŽ¤ Voice Note')}</p>
                               </div>
                             </div>
                           )}
@@ -8168,7 +8169,7 @@ const handleStoryUpload = async () => {
                           
                           <p className="msg-text" style={msg.isDeletedForEveryone ? { fontStyle: 'italic', color: 'rgba(255,255,255,0.6)' } : {}}>
                             {msg.isDeletedForEveryone 
-                              ? (msg.sender === user.id ? '🚫 You deleted this message' : '🚫 This message was deleted') 
+                              ? (msg.sender === user.id ? 'ðŸš« You deleted this message' : 'ðŸš« This message was deleted') 
                               : (() => {
                               if (msg.message && msg.message.startsWith('Check out this story: ')) {
                                 const parts = msg.message.split('|:::|');
@@ -8346,7 +8347,7 @@ const handleStoryUpload = async () => {
                       <div className="replying-to-banner">
                         <div className="reply-content">
                           <div className="reply-sender">{replyingTo.sender === user.id ? 'You' : activeChatUser.username}</div>
-                          <div className="reply-text">{replyingTo.message || (replyingTo.messageType === 'image' ? '📷 Photo' : '🎤 Voice Note')}</div>
+                          <div className="reply-text">{replyingTo.message || (replyingTo.messageType === 'image' ? 'ðŸ“· Photo' : 'ðŸŽ¤ Voice Note')}</div>
                         </div>
                         <button type="button" className="close-reply-btn" onClick={() => setReplyingTo(null)}><X size={20} /></button>
                       </div>
@@ -8526,7 +8527,7 @@ const handleStoryUpload = async () => {
                       {(profileStats?.country || user.country) && (
                         <div style={{ position: 'absolute', bottom: '0', right: '-4px', fontSize: '1.2rem', background: '#222', borderRadius: '50%', padding: '0', border: '2px solid #000', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', overflow: 'hidden' }}>
                           {(() => {
-                            // Many Android WebView builds render emoji flags as raw letters ("IN") —
+                            // Many Android WebView builds render emoji flags as raw letters ("IN") â€”
                             // use the flag image whenever we have a valid country code instead.
                             const cc = String(profileStats?.countryCode || user.countryCode || '').toUpperCase();
                             return /^[A-Z]{2}$/.test(cc) && cc !== 'UN'
@@ -8536,7 +8537,7 @@ const handleStoryUpload = async () => {
                         </div>
                       )}
                     </div>
-                    <div style={{ fontSize: '0.85rem', color: '#2bd856', marginTop: '8px' }}>🟢 Online</div>
+                    <div style={{ fontSize: '0.85rem', color: '#2bd856', marginTop: '8px' }}>ðŸŸ¢ Online</div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                     <span className="profile-username" style={{ fontSize: '1.2rem', fontWeight: 'bold', margin: 0 }}>@{user.username}</span>
@@ -8568,12 +8569,12 @@ const handleStoryUpload = async () => {
                 {(profileStats?.age || user.age) && (profileStats?.gender || user.gender) && (
                   <div className="profile-demographics" style={{ marginTop: 0, marginBottom: '8px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>🎂</span>
+                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>ðŸŽ‚</span>
                       <span>{profileStats?.age || user.age} Yrs</span>
                     </div>
                     <div style={{ width: '1px', background: 'rgba(255,255,255,0.1)' }}></div>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textTransform: 'capitalize' }}>
-                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>{(profileStats?.gender || user.gender) === 'male' ? '👨' : '👩'}</span>
+                      <span style={{ fontSize: '1.2rem', marginBottom: '4px' }}>{(profileStats?.gender || user.gender) === 'male' ? 'ðŸ‘¨' : 'ðŸ‘©'}</span>
                       <span>{profileStats?.gender || user.gender}</span>
                     </div>
                   </div>
@@ -8735,7 +8736,7 @@ const handleStoryUpload = async () => {
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>Global Stories</div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    @{userGlobalStoriesUserInfo?.username}{userGlobalStories.length > 0 ? ` · ${groupStoriesByDay(userGlobalStories).length} days · ${userGlobalStories.length} stories` : ''}
+                    @{userGlobalStoriesUserInfo?.username}{userGlobalStories.length > 0 ? ` Â· ${groupStoriesByDay(userGlobalStories).length} days Â· ${userGlobalStories.length} stories` : ''}
                   </div>
                 </div>
               </div>
@@ -8850,7 +8851,7 @@ const handleStoryUpload = async () => {
       {/* Coin Deduction Popup */}
       {coinPopup.show && (
         <div className="coin-deduction-popup">
-          <span className="coin-icon">🪙</span>
+          <span className="coin-icon">ðŸª™</span>
           -{coinPopup.amount} Coins (Filter Applied)
         </div>
       )}
@@ -8871,7 +8872,7 @@ const handleStoryUpload = async () => {
               filter: 'drop-shadow(0 0 15px rgba(255,253,231,0.4))',
               animation: 'moonGlow 4s ease-in-out infinite alternate'
             }} />
-            {/* Live "people online" pill — sits just above the moon */}
+            {/* Live "people online" pill â€” sits just above the moon */}
             <div style={{
               position: 'absolute',
               top: '10%',
@@ -8893,7 +8894,10 @@ const handleStoryUpload = async () => {
               pointerEvents: 'none'
             }}>
               <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#2bd856', boxShadow: '0 0 8px #2bd856', display: 'inline-block', animation: 'liveDotPulse 1.4s ease-in-out infinite' }} />
-              <OnlineCounterLabel inRoomCount={inRoomCount} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+  <button type="button" onClick={() => setActiveTab('roomsHub')} style={{ padding: '4px 11px', borderRadius: 999, border: '1px solid rgba(250, 200, 210, 0.45)', background: 'linear-gradient(135deg,#7c3aed,#ec4899)', color: '#fff', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}>RoomHubs</button>
+  <OnlineCounterLabel inRoomCount={inRoomCount} />
+</span>
             </div>
             <style>{`
               .night-sky-stars {
@@ -9010,8 +9014,8 @@ const handleStoryUpload = async () => {
               {videoMatchingStatus === 'searching' ? <Loader2 size={44} className="vc-spin" /> : <UserIcon size={44} />}
             </div>
             <div className="vc-empty-title">
-              {videoMatchingStatus === 'searching' ? 'Looking for someone…'
-               : videoMatchingStatus === 'matched' ? 'Connecting you…'
+              {videoMatchingStatus === 'searching' ? 'Looking for someoneâ€¦'
+               : videoMatchingStatus === 'matched' ? 'Connecting youâ€¦'
                : videoMatchingStatus === 'partner_left' ? 'Stranger disconnected'
                : 'Ready when you are'}
             </div>
@@ -9028,7 +9032,7 @@ const handleStoryUpload = async () => {
         <div className="vc-status-pill">
           <span className={`vc-dot ${remoteVideoStream ? '' : videoMatchingStatus === 'searching' ? 'searching' : 'idle'}`} />
           {remoteVideoStream ? 'Connected'
-            : videoMatchingStatus === 'searching' ? 'Searching…'
+            : videoMatchingStatus === 'searching' ? 'Searchingâ€¦'
             : videoMatchingStatus === 'partner_left' ? 'Disconnected'
             : 'Idle'}
         </div>
@@ -9290,13 +9294,13 @@ const handleStoryUpload = async () => {
                     <ToggleSwitch enabled={pushNotifEnabled} />
                   </div>
 
-                  {/* Sub-options — only show when push is ON */}
+                  {/* Sub-options â€” only show when push is ON */}
                   {pushNotifEnabled && (
                     <div style={{ marginLeft: '12px', display: 'flex', flexDirection: 'column', gap: '10px', borderLeft: '2px solid rgba(255,255,255,0.1)', paddingLeft: '16px' }}>
                       {/* Pop-up toggle */}
                       <div onClick={() => setNotifPopEnabled(p => !p)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '14px', background: 'rgba(255,255,255,0.04)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
                         <div>
-                          <div style={{ fontSize: '0.95rem', fontWeight: '600', marginBottom: '3px' }}>🔔 Notification Pop-up</div>
+                          <div style={{ fontSize: '0.95rem', fontWeight: '600', marginBottom: '3px' }}>ðŸ”” Notification Pop-up</div>
                           <div style={{ fontSize: '0.8rem', color: '#888' }}>Show message preview on screen</div>
                         </div>
                         <ToggleSwitch enabled={notifPopEnabled} />
@@ -9305,7 +9309,7 @@ const handleStoryUpload = async () => {
                       {/* Sound toggle */}
                       <div onClick={() => setNotifSoundEnabled(s => !s)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '14px', background: 'rgba(255,255,255,0.04)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
                         <div>
-                          <div style={{ fontSize: '0.95rem', fontWeight: '600', marginBottom: '3px' }}>🔊 Notification Sound</div>
+                          <div style={{ fontSize: '0.95rem', fontWeight: '600', marginBottom: '3px' }}>ðŸ”Š Notification Sound</div>
                           <div style={{ fontSize: '0.8rem', color: '#888' }}>Play sound when message arrives</div>
                         </div>
                         <ToggleSwitch enabled={notifSoundEnabled} />
@@ -9531,7 +9535,7 @@ const handleStoryUpload = async () => {
                   { label: 'Name', value: src.name || 'N/A' },
                   { label: 'Email', value: src.email || 'N/A' },
                   { label: 'Twelo ID', value: src.uniqueId || 'N/A', mono: true },
-                  { label: 'Twelo Coins', value: `🟡 ${src.coins ?? 0}`, color: '#ffd700', bold: true },
+                  { label: 'Twelo Coins', value: `ðŸŸ¡ ${src.coins ?? 0}`, color: '#ffd700', bold: true },
                   { label: 'Country', value: src.country ? `${getFlagEmoji(src.country, src.countryCode)} ${src.country}` : 'N/A' },
                   { label: 'Age', value: src.age ? `${src.age} Yrs` : 'N/A' },
                   { label: 'Gender', value: cap(src.gender) },
@@ -9595,7 +9599,7 @@ const handleStoryUpload = async () => {
             <div className="more-info-card">
               <img src="/icon-192.png" alt="Twelo" style={{ width: 72, height: 72, borderRadius: 18, marginBottom: 12 }} />
               <h3 style={{ margin: '0 0 4px', fontSize: '1.3rem' }}>Twelo</h3>
-              <p style={{ margin: '0 0 12px', fontSize: '0.88rem', lineHeight: '1.5' }}>Anonymous chat platform — meet people from around the world, share stories, and earn rewards.</p>
+              <p style={{ margin: '0 0 12px', fontSize: '0.88rem', lineHeight: '1.5' }}>Anonymous chat platform â€” meet people from around the world, share stories, and earn rewards.</p>
               <span className="more-info-badge">Version {APP_VERSION}</span>
             </div>
 
@@ -9623,7 +9627,7 @@ const handleStoryUpload = async () => {
             <div className="more-info-rows">
               <h3 className="more-info-section-title">Spread the word</h3>
               <button className="more-info-row" onClick={async () => {
-                const shareData = { title: 'Twelo', text: 'Join me on Twelo — chat with people from around the world anonymously!', url: window.location.origin };
+                const shareData = { title: 'Twelo', text: 'Join me on Twelo â€” chat with people from around the world anonymously!', url: window.location.origin };
                 try {
                   if (navigator.share) { await navigator.share(shareData); }
                   else { await navigator.clipboard.writeText(shareData.url); showToastMsg('Link copied!'); }
@@ -9638,7 +9642,7 @@ const handleStoryUpload = async () => {
               </button>
             </div>
 
-            <p className="more-info-footer">© {new Date().getFullYear()} Twelo. All rights reserved.</p>
+            <p className="more-info-footer">Â© {new Date().getFullYear()} Twelo. All rights reserved.</p>
           </div>
         </div>
       )}
@@ -9970,10 +9974,10 @@ const handleStoryUpload = async () => {
               background: previewSafety === 'checking' ? 'rgba(0,0,0,0.7)' : previewSafety === 'safe' ? 'rgba(16, 185, 129, 0.9)' : previewSafety === 'error' ? 'rgba(245, 158, 11, 0.9)' : 'rgba(239, 68, 68, 0.9)',
               color: 'white', backdropFilter: 'blur(5px)', border: '1px solid rgba(255,255,255,0.2)'
             }}>
-              {previewSafety === 'checking' && '⏳ AI Scanning...'}
-              {previewSafety === 'safe' && '✅ Image Safe'}
-              {previewSafety === 'error' && '⚠️ Scan Failed (Retry)'}
-              {previewSafety === 'unsafe' && '⚠️ Nudity Detected (Cannot Send)'}
+              {previewSafety === 'checking' && 'â³ AI Scanning...'}
+              {previewSafety === 'safe' && 'âœ… Image Safe'}
+              {previewSafety === 'error' && 'âš ï¸ Scan Failed (Retry)'}
+              {previewSafety === 'unsafe' && 'âš ï¸ Nudity Detected (Cannot Send)'}
             </div>
           </div>
           
@@ -10085,7 +10089,7 @@ const handleStoryUpload = async () => {
                     disabled={isSubmittingReport}
                     style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px', borderRadius: '12px', border: 'none', background: isSubmittingReport ? '#e0453f' : '#ff4b4b', color: '#fff', fontSize: '0.98rem', fontWeight: 700, cursor: isSubmittingReport ? 'default' : 'pointer', opacity: isSubmittingReport ? 0.85 : 1 }}
                   >
-                    {isSubmittingReport ? <><Loader2 className="rotating" size={18} /> Submitting…</> : 'Submit Report'}
+                    {isSubmittingReport ? <><Loader2 className="rotating" size={18} /> Submittingâ€¦</> : 'Submit Report'}
                   </button>
                 </div>
               </div>
@@ -10100,9 +10104,9 @@ const handleStoryUpload = async () => {
           position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
           background: '#000', zIndex: 10000, display: 'flex', flexDirection: 'column'
         }}>
-          {/* Top Bar for Ad — NORMAL FLOW (not absolute) so it reserves its own row and
+          {/* Top Bar for Ad â€” NORMAL FLOW (not absolute) so it reserves its own row and
               the ad can never sit underneath it. With the old absolute bar, the tall/fluid
-              Adsterra banner's clickable iframe overlapped the ✕, so tapping close fired an
+              Adsterra banner's clickable iframe overlapped the âœ•, so tapping close fired an
               (invalid) ad click instead of closing. */}
           <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 20px', background: '#000', position: 'relative', zIndex: 20 }}>
             <div style={{ color: '#fff', fontSize: '1rem', fontWeight: 'bold' }}>
@@ -10150,7 +10154,7 @@ const handleStoryUpload = async () => {
       {showPushNag && (
         <div className="modal-overlay" style={{ zIndex: 10001, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="modal-content" style={{ padding: '26px 22px', maxWidth: '340px', width: '90%', textAlign: 'center', background: 'linear-gradient(145deg, #1e1e1e, #111)', border: '1px solid #333', borderRadius: '4px', boxShadow: '0 12px 34px rgba(0,0,0,0.6)' }}>
-            <div style={{ width: 64, height: 64, margin: '0 auto 16px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '30px', background: 'linear-gradient(135deg, #833ab4, #fd1d1d 50%, #fcb045)' }}>🔔</div>
+            <div style={{ width: 64, height: 64, margin: '0 auto 16px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '30px', background: 'linear-gradient(135deg, #833ab4, #fd1d1d 50%, #fcb045)' }}>ðŸ””</div>
             <h2 style={{ fontSize: '1.25rem', marginBottom: '8px', color: '#fff', fontWeight: 'bold' }}>Never miss a message</h2>
             <p style={{ color: '#a8a8a8', fontSize: '0.95rem', lineHeight: '1.5', marginBottom: '22px' }}>
               Turn on notifications to get new chats, likes and follows even when Twelo is closed.
@@ -10273,7 +10277,7 @@ const handleStoryUpload = async () => {
       {showMatchCard && matchFoundData && (
         <div className="match-found-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 9999 }}>
           <div className="match-found-card">
-            <h2 className="match-found-title">🎉 Match Found!</h2>
+            <h2 className="match-found-title">ðŸŽ‰ Match Found!</h2>
             <div className="match-found-avatar-container" style={{ position: 'relative', display: 'inline-block', marginBottom: '15px' }}>
               <img src={matchFoundData.partnerAvatar || `https://api.dicebear.com/6.x/avataaars/svg?seed=${matchFoundData.partnerName || 'Stranger'}`} alt="Avatar" className="match-found-avatar" />
               {matchFoundData.partnerCountryCode && matchFoundData.partnerCountryCode !== 'UN' && (
@@ -10285,7 +10289,7 @@ const handleStoryUpload = async () => {
               )}
             </div>
             <div className="match-found-name">{matchFoundData.partnerName || 'Stranger'} {getFlagEmoji(matchFoundData.partnerCountry, matchFoundData.partnerCountryCode)}</div>
-            <div className="match-found-country">📍 <strong>{matchFoundData.partnerCountry || 'Earth'}</strong></div>
+            <div className="match-found-country">ðŸ“ <strong>{matchFoundData.partnerCountry || 'Earth'}</strong></div>
             <div className="match-found-fact">
               {matchFoundData.partnerFact || 'A beautiful country with rich culture.'}
             </div>
@@ -10312,7 +10316,7 @@ const handleStoryUpload = async () => {
                 boxShadow: '0 4px 15px rgba(0, 255, 170, 0.3)'
               }}
             >
-              Start Chat Now →
+              Start Chat Now â†’
             </button>
           </div>
         </div>
@@ -10337,7 +10341,7 @@ const handleStoryUpload = async () => {
               animation: 'scaleIn 0.2s ease', textAlign: 'center'
             }}
           >
-            <div style={{ fontSize: '1.5rem', marginBottom: '10px' }}>🗑️</div>
+            <div style={{ fontSize: '1.5rem', marginBottom: '10px' }}>ðŸ—‘ï¸</div>
             <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#f8fafc' }}>Remove from history?</h3>
             <p style={{ color: '#a1a1aa', fontSize: '0.85rem', marginBottom: '20px', lineHeight: '1.4' }}>
               Remove <strong style={{color: '#fff'}}>@{longPressTarget.username}</strong> from your recent searches.
@@ -10385,7 +10389,7 @@ const handleStoryUpload = async () => {
               animation: 'scaleIn 0.2s ease', textAlign: 'center'
             }}
           >
-            <div style={{ fontSize: '1.5rem', marginBottom: '10px' }}>🗑️</div>
+            <div style={{ fontSize: '1.5rem', marginBottom: '10px' }}>ðŸ—‘ï¸</div>
             <h3 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: '#f8fafc' }}>Remove notification?</h3>
             <p style={{ color: '#a1a1aa', fontSize: '0.85rem', marginBottom: '20px', lineHeight: '1.4' }}>
               Delete this notification from your inbox.
@@ -10427,8 +10431,8 @@ const handleStoryUpload = async () => {
           gap: '10px',
           animation: 'slideDownFadeOut 3s forwards'
         }}>
-          {toast.type === 'coin' && <span style={{ fontSize: '1.2rem', animation: 'bounce 0.5s ease' }}>🪙 <strong style={{ color: '#ffb700', marginLeft: '5px' }}>-5 Coins</strong></span>}
-          {toast.type === 'error' && <span style={{ fontSize: '1.2rem' }}>⚠️</span>}
+          {toast.type === 'coin' && <span style={{ fontSize: '1.2rem', animation: 'bounce 0.5s ease' }}>ðŸª™ <strong style={{ color: '#ffb700', marginLeft: '5px' }}>-5 Coins</strong></span>}
+          {toast.type === 'error' && <span style={{ fontSize: '1.2rem' }}>âš ï¸</span>}
           <span style={{ fontSize: '0.95rem', fontWeight: '500' }}>{toast.message}</span>
           
           <style>{`
@@ -10799,7 +10803,7 @@ const handleStoryUpload = async () => {
               <span className="se-subtitle">Disappears after 24 hours</span>
             </div>
             <button className={`se-song-pill ${selectedSongUrl ? 'active' : ''}`} onClick={() => setShowMusicPicker(!showMusicPicker)}>
-              <span aria-hidden="true">🎵</span>
+              <span aria-hidden="true">ðŸŽµ</span>
               <span className="se-song-label">{selectedSongUrl ? (selectedStorySongData?.title || 'Song added') : 'Add music'}</span>
             </button>
           </div>
@@ -10814,14 +10818,14 @@ const handleStoryUpload = async () => {
     songCancelSnapshotRef.current = { prevSong: selectedStorySongData, prevUrl: selectedSongUrl };
     setSelectedSongUrl(song.audioUrl);
     setSelectedStorySongData(song);
-    // 👇 Ye 2 lines add karein
+    // ðŸ‘‡ Ye 2 lines add karein
     setSongTrimSettings({ startTime: 0, durationLimit: 15 });
     setIsTrimmerActive(true);
     setShowMusicPicker(false);
   }}
 />
 
-{/* Instagram-style fullscreen music trimmer — self-contained component */}
+{/* Instagram-style fullscreen music trimmer â€” self-contained component */}
 {isTrimmerActive && selectedStorySongData && (
   <StoryMusicTrimmer
     song={selectedStorySongData}
@@ -10899,10 +10903,10 @@ const handleStoryUpload = async () => {
                   background: storyPreviewSafety === 'checking' ? 'rgba(0,0,0,0.7)' : storyPreviewSafety === 'safe' ? 'rgba(16, 185, 129, 0.9)' : storyPreviewSafety === 'error' ? 'rgba(245, 158, 11, 0.9)' : 'rgba(239, 68, 68, 0.9)',
                   color: 'white', backdropFilter: 'blur(5px)', border: '1px solid rgba(255,255,255,0.2)'
                 }}>
-                  {storyPreviewSafety === 'checking' && '⏳ AI Scanning...'}
-                  {storyPreviewSafety === 'safe' && '✅ Image Safe'}
-                  {storyPreviewSafety === 'error' && '⚠️ Scan Failed (Retry)'}
-                  {storyPreviewSafety === 'unsafe' && '🚫 Nudity Detected (Cannot Send)'}
+                  {storyPreviewSafety === 'checking' && 'â³ AI Scanning...'}
+                  {storyPreviewSafety === 'safe' && 'âœ… Image Safe'}
+                  {storyPreviewSafety === 'error' && 'âš ï¸ Scan Failed (Retry)'}
+                  {storyPreviewSafety === 'unsafe' && 'ðŸš« Nudity Detected (Cannot Send)'}
                 </div>
               </>
             )}
@@ -10932,9 +10936,9 @@ const handleStoryUpload = async () => {
                 disabled={storyUploading || storyPreviewSafety !== 'safe'}
               >
                 {storyUploading ? <Loader2 className="rotating" size={20} /> : <Send size={18} />}
-                {storyUploading ? 'Posting…' : storyPreviewSafety === 'checking' ? 'Scanning your photo…' : storyPreviewSafety === 'unsafe' ? 'Flagged — cannot post' : storyPreviewSafety === 'error' ? 'Scan failed — retry' : 'Share to Story'}
+                {storyUploading ? 'Postingâ€¦' : storyPreviewSafety === 'checking' ? 'Scanning your photoâ€¦' : storyPreviewSafety === 'unsafe' ? 'Flagged â€” cannot post' : storyPreviewSafety === 'error' ? 'Scan failed â€” retry' : 'Share to Story'}
               </button>
-              <div className="se-expire-note">⏳ Story stays live for 24 hours, then disappears</div>
+              <div className="se-expire-note">â³ Story stays live for 24 hours, then disappears</div>
             </div>
           )}
         </div>
@@ -10953,7 +10957,7 @@ const handleStoryUpload = async () => {
                 <Search size={16} color="#888" />
                 <input
                   type="text"
-                  placeholder="Search friends…"
+                  placeholder="Search friendsâ€¦"
                   value={closeFriendSearch}
                   onChange={(e) => setCloseFriendSearch(e.target.value)}
                   style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#fff', fontSize: '0.95rem' }}
@@ -11152,7 +11156,7 @@ const handleStoryUpload = async () => {
             boxShadow: '0 20px 50px rgba(239, 68, 68, 0.25)',
             animation: 'popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
           }}>
-            <div style={{ fontSize: '64px', marginBottom: '15px' }}>⚠️</div>
+            <div style={{ fontSize: '64px', marginBottom: '15px' }}>âš ï¸</div>
             <h2 style={{ color: '#ef4444', fontSize: '24px', fontWeight: '800', marginBottom: '15px', textTransform: 'uppercase', letterSpacing: '1px' }}>Action Blocked</h2>
             <p style={{ color: '#cbd5e1', fontSize: '15px', lineHeight: '1.6', marginBottom: '30px' }}>
               Nudity or explicit content is strictly prohibited on Twelo. Continued violations will result in permanent account termination.
@@ -11218,7 +11222,7 @@ const handleStoryUpload = async () => {
           </div>
           <div style={{ flex: 1, overflowY: 'auto' }}>
             {isFetchingBlockedList ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary, #a8a8a8)' }}>Loading…</div>
+              <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-secondary, #a8a8a8)' }}>Loadingâ€¦</div>
             ) : blockedUsersList.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '70px 20px', color: 'var(--text-secondary, #a8a8a8)' }}>
                 <Ban size={44} style={{ opacity: 0.4, marginBottom: '12px' }} />
@@ -11308,7 +11312,7 @@ const handleStoryUpload = async () => {
                 Hey, how are you?
               </div>
               <div style={{ background: 'var(--chat-sent-bg, linear-gradient(135deg, #00c6ff, #0072ff))', padding: '12px 16px', borderRadius: '18px 18px 4px 18px', maxWidth: '80%', color: '#fff', alignSelf: 'flex-end' }}>
-                I'm good! This new theme looks amazing! ✨
+                I'm good! This new theme looks amazing! âœ¨
               </div>
             </div>
             <div style={{ padding: '20px', display: 'flex', gap: '10px', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(10px)' }}>
@@ -11377,7 +11381,7 @@ const handleStoryUpload = async () => {
               cursor: 'pointer'
             }}
           >
-            ×
+            Ã—
           </button>
           <div
             onClick={(e) => e.stopPropagation()}
@@ -11423,3 +11427,14 @@ const handleStoryUpload = async () => {
 
 
 
+
+{activeTab === 'roomsHub' && (
+  <RoomsHub
+    currentUser={user}
+    socket={socket}
+    onBackHome={() => setActiveTab('home')}
+    onJoinRoom={(room) => {
+      if (socket?.connected && room?.id) socket.emit('join_custom_room', { roomId: room.id, room });
+    }}
+  />
+)}
