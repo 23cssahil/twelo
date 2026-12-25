@@ -3245,6 +3245,7 @@ app.get('/api/stories', authenticateToken, async (req, res) => {
 
 // Get everyone stories
 app.get('/api/stories/everyone', authenticateToken, async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   try {
     const { cursor } = req.query;
     const currentUser = await User.findById(req.user.userId).select('following').lean();

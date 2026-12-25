@@ -2713,9 +2713,14 @@ export default function Dashboard() {
       const currentCursor = reset ? null : everyoneStoriesCursor;
       const url = new URL(`${API_URL}/api/stories/everyone`);
       if (currentCursor) url.searchParams.append('cursor', currentCursor);
+      if (reset) url.searchParams.set('_t', String(Date.now()));
 
       const res = await fetch(url, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        cache: 'no-store',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Cache-Control': 'no-cache'
+        }
       });
       if (res.ok) {
         const { data, nextCursor, hasMore } = await res.json();
