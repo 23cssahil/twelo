@@ -1,4 +1,4 @@
-const { setupOptimizations, mongoOptions } = require('./serverConfig');
+﻿const { setupOptimizations, mongoOptions } = require('./serverConfig');
 require('dotenv').config();
 const Groq = require('groq-sdk');
 const groqClient = process.env.GROQ_API_KEY ? new Groq({ apiKey: process.env.GROQ_API_KEY }) : null;
@@ -10,6 +10,8 @@ const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const socketIo = require('socket.io');
+
+const { registerRoomsHub } = require('./sockets/roomsHub');
 const { OAuth2Client } = require('google-auth-library');
 const multer = require('multer');
 const path = require('path');
@@ -657,6 +659,7 @@ function receiverReachable(receiverId) {
 const activeSessions = new Map(); // socket.id -> { userId, startTime, messagesSent, matchesMade }
 
 const { createAdapter } = require('@socket.io/redis-adapter');
+
 const Redis = require('ioredis');
 
 // =========================================================================
@@ -6878,6 +6881,7 @@ io.on('connection', (socket) => {
 // the HTTP server is created above.
 
 const PORT = process.env.PORT || 5000;
+registerRoomsHub(io, typeof app !== 'undefined' ? app : undefined);
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
@@ -6920,6 +6924,7 @@ setTimeout(async () => {
     console.error('Bot uniqueId repair failed:', e.message);
   }
 }, 8000);
+
 
 
 
