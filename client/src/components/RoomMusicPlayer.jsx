@@ -114,6 +114,7 @@ export default function RoomMusicPlayer({
 
   const current = musicState?.current || null;
   const queue = Array.isArray(musicState?.queue) ? musicState.queue : [];
+  const loopMode = musicState?.loopMode || 'off';
   const roomIsPlaying = Boolean(musicState?.isPlaying && current);
   roomIsPlayingRef.current = roomIsPlaying;
   currentTrackIdRef.current = current?.id ? String(current.id) : '';
@@ -366,6 +367,13 @@ export default function RoomMusicPlayer({
           (cur >= dur - 1.2 || (ytState === 2 && cur >= dur - 2))
         ) {
           triggerNextOnce(current.id);
+        } else if (
+          roomIsPlayingRef.current &&
+          !localPaused &&
+          (ytState === -1 || ytState === 2 || ytState === 5) &&
+          cur < dur - 2
+        ) {
+          player.playVideo();
         }
       } catch {}
     }, 500);
@@ -782,6 +790,30 @@ export default function RoomMusicPlayer({
                     }}
                   >
                     Next ⏭
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => emitAction({ action: 'loop' })}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      border: loopMode !== 'off'
+                        ? '1px solid #ec4899'
+                        : compact
+                        ? '1px solid rgba(255,255,255,0.2)'
+                        : '1px solid #cbd5e1',
+                      background: loopMode !== 'off'
+                        ? 'linear-gradient(135deg, #7c3aed, #ec4899)'
+                        : compact
+                        ? 'rgba(255,255,255,0.08)'
+                        : '#ffffff',
+                      color: loopMode !== 'off' || compact ? '#ffffff' : '#0f172a',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                    }}
+                  >
+                    {loopMode === 'one' ? '🔂 Loop: One' : loopMode === 'queue' ? '🔁 Loop: Queue' : '🔁 Loop: Off'}
                   </button>
                   <button
                     type="button"

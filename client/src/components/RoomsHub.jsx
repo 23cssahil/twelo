@@ -287,10 +287,16 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom, 
   const [store, setStore] = useState(() => loadInitialStore());
   const [activeRoomId, setActiveRoomId] = useState('');
   const [messagesByRoom, setMessagesByRoom] = useState({});
+  const [hasMoreByRoom, setHasMoreByRoom] = useState({});
+  const [nextCursorByRoom, setNextCursorByRoom] = useState({});
+  const [loadingMoreMsgs, setLoadingMoreMsgs] = useState(false);
+  const [liveUsersByRoom, setLiveUsersByRoom] = useState({});
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
   const [musicByRoom, setMusicByRoom] = useState({});
   const [isMusicSparkling, setIsMusicSparkling] = useState(false);
   const [queuedChatMsgIds, setQueuedChatMsgIds] = useState({});
+  const messagesContainerRef = useRef(null);
+  const skipAutoScrollRef = useRef(false);
   const roomTypingTimersRef = useRef({});
   const lastRoomTypingEmitRef = useRef(0);
   const emitRoomTyping = (isTyping) => {
@@ -396,6 +402,10 @@ const activeTypingLabel = useMemo(() => {
   }, [myHostedRoom?.id, myHostedRoom?.title, myHostedRoom?.topic, myHostedRoom?.maxMembers, myHostedRoom?.passcode]);
 
   useEffect(() => {
+    if (skipAutoScrollRef.current) {
+      skipAutoScrollRef.current = false;
+      return;
+    }
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeRoomId, activeMessages.length]);
 
@@ -434,9 +444,15 @@ const activeTypingLabel = useMemo(() => {
       commitStore(() => buildStore(list));
     };
 
-    const handleHistory = ({ roomId, messages } = {}) => {
+    const handleHistory = ({ roomId, messages, hasMore, nextCursor } = {}) => {
       if (!roomId || !Array.isArray(messages)) return;
       setMessagesByRoom((prev) => ({ ...prev, [roomId]: messages }));
+      if (typeof hasMore === 'boolean') {
+        setHasMoreByRoom((prev) => ({ ...prev, [roomId]: hasMore }));
+      }
+      if (nextCursor !== undefined) {
+        setNextCursorByRoom((prev) => ({ ...prev, [roomId]: nextCursor }));
+      }
     };
 
     const handleMessageReceived = ({ roomId, message } = {}) => {
@@ -537,6 +553,18 @@ const activeTypingLabel = useMemo(() => {
       setMusicByRoom((prev) => ({ ...prev, [roomKey]: payload.music || null }));
     };
 
+    const handleRoomLiveUsers = (payload = {}) => {
+      const roomKey = String(payload.roomId || '').trim();
+      if (!roomKey) return;
+      setLiveUsersByRoom((prev) => ({
+        ...prev,
+        [roomKey]: {
+          count: Number(payload.count) || (Array.isArray(payload.users) ? payload.users.length : 0),
+          users: Array.isArray(payload.users) ? payload.users : [],
+        },
+      }));
+    };
+
     socket.on('live_rooms_update', handleLiveRooms);
     socket.on('room_messages_history', handleHistory);
     socket.on('room_message_received', handleMessageReceived);
@@ -545,6 +573,7 @@ const activeTypingLabel = useMemo(() => {
     socket.on('room_typing', handleRoomTyping);
     socket.on('room_stop_typing', handleRoomStopTyping);
     socket.on('room_music_state', handleRoomMusicState);
+    socket.on('room_live_users', handleRoomLiveUsers);
 
     if (socket.connected) {
       socket.emit('get_live_rooms', { userId });
@@ -559,6 +588,7 @@ const activeTypingLabel = useMemo(() => {
       socket.off('room_typing', handleRoomTyping);
       socket.off('room_stop_typing', handleRoomStopTyping);
       socket.off('room_music_state', handleRoomMusicState);
+      socket.off('room_live_users', handleRoomLiveUsers);
       Object.values(roomTypingTimersRef.current).forEach((t) => clearTimeout(t));
       roomTypingTimersRef.current = {};
     };
@@ -601,17 +631,23 @@ const activeTypingLabel = useMemo(() => {
 
     const loadHistory = async () => {
       try {
-        const res = await fetch(`/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages`);
+        const res = await fetch(`/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages?limit=30`);
         if (!res.ok) return;
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.messages || []);
         if (cancelled) return;
+        if (typeof data?.hasMore === 'boolean') {
+          setHasMoreByRoom((prev) => ({ ...prev, [activeRoomId]: data.hasMore }));
+        }
+        if (data?.nextCursor !== undefined) {
+          setNextCursorByRoom((prev) => ({ ...prev, [activeRoomId]: data.nextCursor }));
+        }
         if (typeof setMessagesByRoom === 'function') {
           setMessagesByRoom((prev) => {
             const existing = Array.isArray(prev?.[activeRoomId]) ? prev[activeRoomId] : [];
             const merged = typeof dedupeRoomMessages === 'function'
-              ? dedupeRoomMessages([...existing, ...list])
-              : [...existing, ...list];
+              ? dedupeRoomMessages([...list, ...existing])
+              : [...list, ...existing];
             return { ...(prev || {}), [activeRoomId]: merged };
           });
         }
@@ -626,15 +662,19 @@ const activeTypingLabel = useMemo(() => {
         socket.emit('join_custom_room', {
           roomId: activeRoomId,
           userId,
+          username: userName,
+          avatarUrl: userAvatar,
           passcode: (typeof unlockInputs !== 'undefined' && unlockInputs?.[activeRoomId]) || '',
         });
         socket.emit('get_room_music', { roomId: activeRoomId });
+        socket.emit('get_room_live_users', { roomId: activeRoomId });
       };
       if (socket.connected) rejoin();
       socket.on('connect', rejoin);
       return () => {
         cancelled = true;
         socket.off('connect', rejoin);
+        socket.emit('leave_custom_room', { roomId: activeRoomId });
       };
     }
 
@@ -914,9 +954,50 @@ const activeTypingLabel = useMemo(() => {
     e.target.value = '';
   };
 
+  const loadOlderMessages = async () => {
+    if (!activeRoomId || loadingMoreMsgs || !hasMoreByRoom[activeRoomId]) return;
+    const cursor = nextCursorByRoom[activeRoomId];
+    if (!cursor) return;
+    const container = messagesContainerRef.current;
+    const prevScrollHeight = container ? container.scrollHeight : 0;
+    const prevScrollTop = container ? container.scrollTop : 0;
+
+    setLoadingMoreMsgs(true);
+    try {
+      const res = await fetch(
+        `/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages?limit=30&before=${encodeURIComponent(cursor)}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const older = Array.isArray(data?.messages) ? data.messages : [];
+      setHasMoreByRoom((prev) => ({ ...prev, [activeRoomId]: Boolean(data?.hasMore) }));
+      setNextCursorByRoom((prev) => ({ ...prev, [activeRoomId]: data?.nextCursor || null }));
+      if (older.length > 0) {
+        skipAutoScrollRef.current = true;
+        setMessagesByRoom((prev) => {
+          const existing = Array.isArray(prev?.[activeRoomId]) ? prev[activeRoomId] : [];
+          return { ...prev, [activeRoomId]: dedupeRoomMessages([...older, ...existing]) };
+        });
+        requestAnimationFrame(() => {
+          if (messagesContainerRef.current) {
+            const newScrollHeight = messagesContainerRef.current.scrollHeight;
+            messagesContainerRef.current.scrollTop = prevScrollTop + (newScrollHeight - prevScrollHeight);
+          }
+        });
+      }
+    } catch {
+      // ignore pagination errors
+    } finally {
+      setLoadingMoreMsgs(false);
+    }
+  };
+
   if (activeRoom) {
     const owner = isOwner(activeRoom);
     const initials = (activeRoom.hostName || activeRoom.title || 'R').slice(0, 2).toUpperCase();
+    const liveRoomInfo = liveUsersByRoom[String(activeRoomId)] || { count: activeRoom.membersCount || 1, users: [] };
+    const liveUsersList = liveRoomInfo.users || [];
+    const liveUsersCount = Math.max(liveUsersList.length, Number(liveRoomInfo.count) || 1);
     const isRoomHost = Boolean(
       owner ||
       isOwner(activeRoom) ||
@@ -1077,8 +1158,9 @@ const activeTypingLabel = useMemo(() => {
                 >
                   {activeRoom.title}
                 </div>
-                <div style={{ fontSize: '0.76rem', color: '#16a34a', fontWeight: 600 }}>
-                  Active now · @{activeRoom.hostName} · {activeRoom.inviteCode}
+                <div style={{ fontSize: '0.74rem', color: '#16a34a', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span>🟢 {liveUsersCount} Live</span>
+                  <span>· @{activeRoom.hostName} · {activeRoom.inviteCode}</span>
                 </div>
               </div>
             </div>
@@ -1104,21 +1186,26 @@ const activeTypingLabel = useMemo(() => {
               </button>
               <button
                 type="button"
-                title="Room options"
+                title="Room menu & live users"
+                aria-label="Room menu"
                 onClick={() => setShowRoomMenu((prev) => !prev)}
                 style={{
                   width: 36,
                   height: 36,
                   borderRadius: '50%',
                   border: 'none',
-                  background: '#f1f5f9',
-                  color: '#0f172a',
+                  background: showRoomMenu ? '#0d74e7' : '#f1f5f9',
+                  color: showRoomMenu ? '#ffffff' : '#0f172a',
                   cursor: 'pointer',
-                  fontWeight: 700,
-                  fontSize: '1.1rem',
+                  display: 'grid',
+                  placeItems: 'center',
                 }}
               >
-                ⋮
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
+                  <line x1="4" y1="6" x2="20" y2="6" />
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <line x1="4" y1="18" x2="20" y2="18" />
+                </svg>
               </button>
             </div>
             </div>
@@ -1139,17 +1226,63 @@ const activeTypingLabel = useMemo(() => {
                 position: 'absolute',
                 top: 62,
                 right: 14,
-                zIndex: 20,
+                zIndex: 30,
                 background: '#ffffff',
                 border: '1px solid #e2e8f0',
-                borderRadius: 14,
-                boxShadow: '0 10px 25px rgba(15,23,42,0.14)',
-                padding: 8,
+                borderRadius: 16,
+                boxShadow: '0 14px 32px rgba(15,23,42,0.16)',
+                padding: 10,
                 display: 'grid',
-                gap: 4,
-                minWidth: 185,
+                gap: 6,
+                width: 245,
+                maxWidth: 'calc(100vw - 28px)',
               }}
             >
+              <div style={{ padding: '6px 8px', borderBottom: '1px solid #f1f5f9' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>Total Live Users</span>
+                  <span style={{ padding: '2px 8px', borderRadius: 999, background: '#dcfce7', color: '#15803d', fontSize: '0.72rem' }}>
+                    {liveUsersCount} Online
+                  </span>
+                </div>
+                <div style={{ marginTop: 8, maxHeight: 150, overflowY: 'auto', display: 'grid', gap: 6 }}>
+                  {liveUsersList.length === 0 ? (
+                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Loading live users...</div>
+                  ) : (
+                    liveUsersList.map((u) => {
+                      const uInit = String(u.username || 'M').replace(/^@/, '').slice(0, 2).toUpperCase();
+                      return (
+                        <div key={u.userId} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div
+                            style={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: '50%',
+                              overflow: 'hidden',
+                              background: 'linear-gradient(135deg, #0d74e7, #ec4899)',
+                              color: '#ffffff',
+                              display: 'grid',
+                              placeItems: 'center',
+                              fontSize: '0.65rem',
+                              fontWeight: 700,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {u.avatarUrl ? (
+                              <img src={u.avatarUrl} alt={u.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                              uInit
+                            )}
+                          </div>
+                          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            @{u.username}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -1196,6 +1329,12 @@ const activeTypingLabel = useMemo(() => {
 
           {/* Messages Area */}
           <div
+            ref={messagesContainerRef}
+            onScroll={(e) => {
+              if (e.currentTarget.scrollTop < 48 && hasMoreByRoom[activeRoomId] && !loadingMoreMsgs) {
+                loadOlderMessages();
+              }
+            }}
             style={{
               flex: '1 1 0%',
               minHeight: 0,
@@ -1216,6 +1355,26 @@ const activeTypingLabel = useMemo(() => {
               transition: 'background 0.4s ease',
             }}
           >
+            {hasMoreByRoom[activeRoomId] && (
+              <button
+                type="button"
+                onClick={loadOlderMessages}
+                disabled={loadingMoreMsgs}
+                style={{
+                  alignSelf: 'center',
+                  padding: '5px 12px',
+                  borderRadius: 999,
+                  border: '1px solid #e2e8f0',
+                  background: '#f8fafc',
+                  color: '#475569',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  cursor: loadingMoreMsgs ? 'default' : 'pointer',
+                }}
+              >
+                {loadingMoreMsgs ? 'Loading older...' : '↑ Load older messages'}
+              </button>
+            )}
             {statusMsg && (
               <div
                 style={{

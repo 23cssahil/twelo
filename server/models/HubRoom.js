@@ -1,4 +1,4 @@
-﻿const mongoose = require('mongoose');
+const mongoose = require('mongoose');
 
 const musicTrackSchema = new mongoose.Schema(
   {
@@ -31,6 +31,7 @@ const hubRoomSchema = new mongoose.Schema(
       isPlaying: { type: Boolean, default: false },
       startedAt: { type: Number, default: 0 },
       pausedAt: { type: Number, default: 0 },
+      loopMode: { type: String, enum: ['off', 'queue', 'one'], default: 'off' },
     },
   },
   { timestamps: true }

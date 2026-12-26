@@ -38,6 +38,48 @@ async function broadcastRooms(io) {
 
 const roomMusicStates = new Map();
 const roomMusicTimers = new Map();
+const roomLiveUsers = new Map(); // roomId -> Map<socketId, { userId, username, avatarUrl }>
+
+function getLiveUsersList(roomId) {
+  const key = String(roomId || '').trim();
+  const map = roomLiveUsers.get(key);
+  if (!map) return [];
+  const byUser = new Map();
+  for (const u of map.values()) {
+    const uid = String(u.userId || u.socketId || '').trim();
+    if (!uid) continue;
+    const prev = byUser.get(uid);
+    if (!prev || (!prev.avatarUrl && u.avatarUrl)) {
+      byUser.set(uid, {
+        userId: u.userId,
+        username: u.username || 'Member',
+        avatarUrl: u.avatarUrl || '',
+      });
+    }
+  }
+  return Array.from(byUser.values());
+}
+
+function emitRoomLiveUsers(io, roomId) {
+  const key = String(roomId || '').trim();
+  if (!key) return;
+  const users = getLiveUsersList(key);
+  io.to(`hub_room:${key}`).emit('room_live_users', {
+    roomId: key,
+    count: users.length,
+    users,
+  });
+}
+
+function removeSocketFromAllRooms(io, socketId) {
+  for (const [roomId, map] of roomLiveUsers.entries()) {
+    if (map.has(socketId)) {
+      map.delete(socketId);
+      if (map.size === 0) roomLiveUsers.delete(roomId);
+      emitRoomLiveUsers(io, roomId);
+    }
+  }
+}
 
 function clearRoomMusicTimer(roomId) {
   const key = String(roomId || '').trim();
@@ -47,17 +89,32 @@ function clearRoomMusicTimer(roomId) {
   }
 }
 
+function advanceNextTrack(state, startTimestamp) {
+  const now = startTimestamp || Date.now();
+  const mode = state.loopMode || 'off';
+  if (mode === 'one' && state.current) {
+    state.isPlaying = true;
+    state.startedAt = now;
+    state.pausedAt = 0;
+    return;
+  }
+  if (mode === 'queue' && state.current) {
+    state.queue.push({ ...state.current });
+  }
+  const nextItem = state.queue.shift() || null;
+  state.current = nextItem;
+  state.isPlaying = Boolean(nextItem);
+  state.startedAt = nextItem ? now : 0;
+  state.pausedAt = 0;
+}
+
 function advanceTrackIfElapsed(state) {
   const now = Date.now();
   while (state.isPlaying && state.current && Number(state.current.duration) > 0) {
     const durMs = Number(state.current.duration) * 1000;
     const endAt = Number(state.startedAt || now) + durMs;
     if (now < endAt) break;
-    const nextItem = state.queue.shift() || null;
-    state.current = nextItem;
-    state.isPlaying = Boolean(nextItem);
-    state.startedAt = nextItem ? endAt : 0;
-    state.pausedAt = 0;
+    advanceNextTrack(state, endAt);
   }
 }
 
@@ -70,6 +127,7 @@ function persistRoomMusicState(roomId, state) {
     isPlaying: Boolean(state.isPlaying),
     startedAt: Number(state.startedAt) || 0,
     pausedAt: Number(state.pausedAt) || 0,
+    loopMode: ['off', 'queue', 'one'].includes(state.loopMode) ? state.loopMode : 'off',
   };
   HubRoom.updateOne({ roomId: key }, { $set: { musicState: payload } }).catch(() => {});
 }
@@ -80,8 +138,9 @@ async function loadRoomMusicState(roomId) {
   if (roomMusicStates.has(key)) {
     const cached = roomMusicStates.get(key);
     const prevId = cached.current?.id;
+    const prevStart = cached.startedAt;
     advanceTrackIfElapsed(cached);
-    if (cached.current?.id !== prevId) persistRoomMusicState(key, cached);
+    if (cached.current?.id !== prevId || cached.startedAt !== prevStart) persistRoomMusicState(key, cached);
     return cached;
   }
   try {
@@ -93,6 +152,7 @@ async function loadRoomMusicState(roomId) {
         isPlaying: Boolean(doc.musicState.isPlaying),
         startedAt: Number(doc.musicState.startedAt) || 0,
         pausedAt: Number(doc.musicState.pausedAt) || 0,
+        loopMode: ['off', 'queue', 'one'].includes(doc.musicState.loopMode) ? doc.musicState.loopMode : 'off',
       };
       advanceTrackIfElapsed(loaded);
       roomMusicStates.set(key, loaded);
@@ -115,11 +175,7 @@ function scheduleRoomMusicTimer(io, roomId) {
     roomMusicTimers.delete(key);
     const curState = getRoomMusicState(key);
     if (!curState.isPlaying || !curState.current) return;
-    const nextItem = curState.queue.shift() || null;
-    curState.current = nextItem;
-    curState.isPlaying = Boolean(nextItem);
-    curState.startedAt = nextItem ? Date.now() : 0;
-    curState.pausedAt = 0;
+    advanceNextTrack(curState, Date.now());
     persistRoomMusicState(key, curState);
     io.to(`hub_room:${key}`).emit('room_music_state', { roomId: key, music: curState });
     scheduleRoomMusicTimer(io, key);
@@ -155,7 +211,7 @@ function extractYouTubeId(url = '') {
 }
 
 function getDefaultMusicState() {
-  return { current: null, queue: [], isPlaying: false, startedAt: 0, pausedAt: 0 };
+  return { current: null, queue: [], isPlaying: false, startedAt: 0, pausedAt: 0, loopMode: 'off' };
 }
 
 function getRoomMusicState(roomId) {
@@ -211,10 +267,31 @@ function registerRoomsHub(io, app) {
     app.get('/api/rooms-hub/:roomId/messages', async (req, res) => {
       try {
         const roomId = String(req.params.roomId || '').trim();
-        if (!roomId) return res.json({ messages: [] });
-        const history = await RoomMessage.find({ roomId }).sort({ createdAt: 1 }).limit(150).lean();
-        const messages = await serializeRoomMessagesWithAvatars(history);
-        res.json({ messages });
+        if (!roomId) return res.json({ messages: [], hasMore: false, nextCursor: null });
+
+        const limit = Math.min(60, Math.max(10, Number(req.query.limit) || 30));
+        const before = req.query.before ? String(req.query.before).trim() : '';
+
+        const query = { roomId };
+        if (before) {
+          const beforeDate = new Date(before);
+          if (!Number.isNaN(beforeDate.getTime())) {
+            query.createdAt = { $lt: beforeDate };
+          }
+        }
+
+        const docsDesc = await RoomMessage.find(query)
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(limit + 1)
+          .lean();
+
+        const hasMore = docsDesc.length > limit;
+        const pageDesc = hasMore ? docsDesc.slice(0, limit) : docsDesc;
+        const pageAsc = pageDesc.reverse();
+        const messages = await serializeRoomMessagesWithAvatars(pageAsc);
+        const nextCursor = hasMore && messages.length > 0 ? messages[0].createdAt : null;
+
+        res.json({ messages, hasMore, nextCursor });
       } catch (err) {
         res.status(500).json({ error: err.message });
       }
@@ -345,6 +422,7 @@ function registerRoomsHub(io, app) {
         await doc.save();
         clearRoomMusicTimer(roomId);
         roomMusicStates.delete(String(roomId));
+        roomLiveUsers.delete(String(roomId));
         io.to(`hub_room:${roomId}`).emit('room_closed', { roomId });
         await broadcastRooms(io);
       } catch (err) {
@@ -352,7 +430,7 @@ function registerRoomsHub(io, app) {
       }
     });
 
-    socket.on('join_custom_room', async ({ roomId, userId, passcode } = {}) => {
+    socket.on('join_custom_room', async ({ roomId, userId, username, avatarUrl, passcode } = {}) => {
       try {
         const doc = await HubRoom.findOne({ roomId, isActive: true });
         if (!doc) {
@@ -370,15 +448,66 @@ function registerRoomsHub(io, app) {
         }
 
         socket.join(`hub_room:${roomId}`);
-        const history = await RoomMessage.find({ roomId }).sort({ createdAt: 1 }).limit(100).lean();
-        const messages = await serializeRoomMessagesWithAvatars(history);
-        socket.emit('room_messages_history', { roomId, messages });
+
+        // Track live user in room
+        const cleanRoomId = String(roomId).trim();
+        if (!roomLiveUsers.has(cleanRoomId)) roomLiveUsers.set(cleanRoomId, new Map());
+        let resolvedName = String(username || '').replace(/^@/, '').trim();
+        let resolvedAvatar = String(avatarUrl || '').trim();
+        if ((!resolvedName || !resolvedAvatar) && /^[a-fA-F0-9]{24}$/.test(uid)) {
+          try {
+            const uDoc = await User.findById(uid).select('username name avatarUrl').lean();
+            if (uDoc) {
+              if (!resolvedName) resolvedName = uDoc.username || uDoc.name || 'Member';
+              if (!resolvedAvatar && uDoc.avatarUrl) resolvedAvatar = uDoc.avatarUrl;
+            }
+          } catch {}
+        }
+        roomLiveUsers.get(cleanRoomId).set(socket.id, {
+          socketId: socket.id,
+          userId: uid || socket.id,
+          username: resolvedName || 'Member',
+          avatarUrl: resolvedAvatar,
+        });
+        emitRoomLiveUsers(io, cleanRoomId);
+
+        const limit = 30;
+        const docsDesc = await RoomMessage.find({ roomId }).sort({ createdAt: -1, _id: -1 }).limit(limit + 1).lean();
+        const hasMore = docsDesc.length > limit;
+        const pageAsc = (hasMore ? docsDesc.slice(0, limit) : docsDesc).reverse();
+        const messages = await serializeRoomMessagesWithAvatars(pageAsc);
+        const nextCursor = hasMore && messages.length > 0 ? messages[0].createdAt : null;
+
+        socket.emit('room_messages_history', { roomId, messages, hasMore, nextCursor });
         const musicState = await loadRoomMusicState(roomId);
         socket.emit('room_music_state', { roomId, music: musicState });
         await broadcastRooms(io);
       } catch (err) {
         socket.emit('rooms_hub_error', { message: err.message });
       }
+    });
+
+    socket.on('leave_custom_room', ({ roomId } = {}) => {
+      const cleanRoomId = String(roomId || '').trim();
+      if (!cleanRoomId) return;
+      socket.leave(`hub_room:${cleanRoomId}`);
+      const map = roomLiveUsers.get(cleanRoomId);
+      if (map && map.has(socket.id)) {
+        map.delete(socket.id);
+        if (map.size === 0) roomLiveUsers.delete(cleanRoomId);
+        emitRoomLiveUsers(io, cleanRoomId);
+      }
+    });
+
+    socket.on('get_room_live_users', ({ roomId } = {}) => {
+      const cleanRoomId = String(roomId || '').trim();
+      if (!cleanRoomId) return;
+      const users = getLiveUsersList(cleanRoomId);
+      socket.emit('room_live_users', { roomId: cleanRoomId, count: users.length, users });
+    });
+
+    socket.on('disconnect', () => {
+      removeSocketFromAllRooms(io, socket.id);
     });
 
     socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, clientMsgId, text } = {}) => {
@@ -530,13 +659,17 @@ function registerRoomsHub(io, app) {
           scheduleRoomMusicTimer(io, roomId);
         }
         return;
+      } else if (action === 'loop') {
+        const allowed = ['off', 'queue', 'one'];
+        if (payload.loopMode && allowed.includes(String(payload.loopMode))) {
+          state.loopMode = String(payload.loopMode);
+        } else {
+          const curIdx = allowed.indexOf(state.loopMode || 'off');
+          state.loopMode = allowed[(curIdx + 1) % allowed.length];
+        }
       } else if (action === 'next') {
         if (payload.trackId && state.current && String(state.current.id) !== String(payload.trackId)) return;
-        const nextItem = state.queue.shift() || null;
-        state.current = nextItem;
-        state.isPlaying = Boolean(nextItem);
-        state.startedAt = nextItem ? now : 0;
-        state.pausedAt = 0;
+        advanceNextTrack(state, now);
       } else if (action === 'remove') {
         const itemId = String(payload.itemId || '');
         state.queue = state.queue.filter((q) => String(q.id) !== itemId);
