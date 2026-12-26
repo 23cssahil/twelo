@@ -42,11 +42,15 @@ async function fetchNotoAnimatedEmojis() {
     const icons = Array.isArray(data?.icons) ? data.icons : [];
     notoEmojiCache = icons
       .filter((ic) => ic?.codepoint)
-      .map((ic) => ({
-        codepoint: String(ic.codepoint).toLowerCase(),
-        tags: Array.isArray(ic.tags) ? ic.tags : [],
-        url: `https://fonts.gstatic.com/s/e/notoemoji/latest/${String(ic.codepoint).toLowerCase()}/512.webp`,
-      }));
+      .map((ic) => {
+        const cp = String(ic.codepoint).toLowerCase();
+        return {
+          codepoint: cp,
+          tags: Array.isArray(ic.tags) ? ic.tags : [],
+          thumbUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${cp}/128.webp`,
+          url: `https://fonts.gstatic.com/s/e/notoemoji/latest/${cp}/512.webp`,
+        };
+      });
     return notoEmojiCache;
   } catch {
     return [];
@@ -440,8 +444,21 @@ const activeTypingLabel = useMemo(() => {
 
   useEffect(() => {
     onActiveRoomChange?.(Boolean(activeRoomId));
-    return () => onActiveRoomChange?.(false);
-  }, [activeRoomId, onActiveRoomChange]);
+    if (!activeRoomId || !socket) return;
+    const roomToLeave = activeRoomId;
+    return () => {
+      socket.emit('leave_custom_room', { roomId: roomToLeave });
+    };
+  }, [activeRoomId]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      fetchNotoAnimatedEmojis().then((list) => {
+        if (list.length > 0) setNotoEmojis(list);
+      });
+    }, 800);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!myHostedRoom) return;
@@ -627,7 +644,10 @@ const activeTypingLabel = useMemo(() => {
     const handleRoomMusicState = (payload = {}) => {
       const roomKey = String(payload.roomId || '').trim();
       if (!roomKey) return;
-      setMusicByRoom((prev) => ({ ...prev, [roomKey]: payload.music || null }));
+      const musicObj = payload.music
+        ? { ...payload.music, serverNow: payload.serverNow || Date.now(), _receivedAt: Date.now() }
+        : null;
+      setMusicByRoom((prev) => ({ ...prev, [roomKey]: musicObj }));
     };
 
     const handleRoomLiveUsers = (payload = {}) => {
@@ -856,7 +876,6 @@ const activeTypingLabel = useMemo(() => {
           avatarUrl: userAvatar,
           passcode: (typeof unlockInputs !== 'undefined' && unlockInputs?.[activeRoomId]) || '',
         });
-        socket.emit('get_room_music', { roomId: activeRoomId });
         socket.emit('get_room_live_users', { roomId: activeRoomId });
         socket.emit('get_room_dms', { userId });
       };
@@ -865,7 +884,6 @@ const activeTypingLabel = useMemo(() => {
       return () => {
         cancelled = true;
         socket.off('connect', rejoin);
-        socket.emit('leave_custom_room', { roomId: activeRoomId });
       };
     }
 
@@ -2102,7 +2120,12 @@ const activeTypingLabel = useMemo(() => {
           <div
             ref={messagesContainerRef}
             onScroll={(e) => {
-              if (e.currentTarget.scrollTop < 48 && hasMoreByRoom[activeRoomId] && !loadingMoreMsgs) {
+              if (e.currentTarget.scrollTop <= 80 && hasMoreByRoom[activeRoomId] && !loadingMoreMsgs) {
+                loadOlderMessages();
+              }
+            }}
+            onWheel={(e) => {
+              if (e.deltaY < 0 && e.currentTarget.scrollTop <= 10 && hasMoreByRoom[activeRoomId] && !loadingMoreMsgs) {
                 loadOlderMessages();
               }
             }}
@@ -2546,7 +2569,7 @@ const activeTypingLabel = useMemo(() => {
                         if (!q) return true;
                         return em.tags.some((t) => String(t).toLowerCase().includes(q)) || em.codepoint.includes(q);
                       })
-                      .slice(0, 72)
+                      .slice(0, 36)
                       .map((em) => (
                         <button
                           key={em.codepoint}
@@ -2563,7 +2586,7 @@ const activeTypingLabel = useMemo(() => {
                           }}
                         >
                           <img
-                            src={em.url}
+                            src={em.thumbUrl || em.url}
                             alt={em.tags?.[0] || 'emoji'}
                             loading="lazy"
                             style={{ width: 38, height: 38, objectFit: 'contain', display: 'block' }}

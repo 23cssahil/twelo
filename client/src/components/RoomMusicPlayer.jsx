@@ -125,7 +125,8 @@ export default function RoomMusicPlayer({
   const getLiveStartSeconds = () => {
     if (!current) return 0;
     if (!musicState?.isPlaying) return Math.max(0, Number(musicState?.pausedAt || 0));
-    const elapsed = Math.floor((Date.now() - Number(musicState?.startedAt || Date.now())) / 1000);
+    const nowMs = musicState?.serverNow ? Number(musicState.serverNow) + (Date.now() - Number(musicState._receivedAt || Date.now())) : Date.now();
+    const elapsed = Math.floor((nowMs - Number(musicState?.startedAt || nowMs)) / 1000);
     return Math.max(0, elapsed);
   };
 
@@ -326,7 +327,7 @@ export default function RoomMusicPlayer({
       }
 
       const cur = Number(player.getCurrentTime?.() || 0);
-      if (trackPlayingReadyRef.current && Math.abs(cur - liveSec) > 2.5 && !(duration > 0 && liveSec >= duration - 1)) {
+      if (trackPlayingReadyRef.current && Math.abs(cur - liveSec) > 1.5 && !(duration > 0 && liveSec >= duration - 1)) {
         player.seekTo(liveSec, true);
       }
     } catch {}
@@ -351,7 +352,14 @@ export default function RoomMusicPlayer({
       if (!player) return;
       try {
         const loadedVid = player.getVideoData?.()?.video_id;
-        if (!trackPlayingReadyRef.current || (loadedVid && loadedVid !== current.videoId)) return;
+        if (loadedVid && loadedVid !== current.videoId) return;
+        const ytState = player.getPlayerState?.();
+        if (!trackPlayingReadyRef.current) {
+          if (roomIsPlayingRef.current && !localPaused && (ytState === -1 || ytState === 2 || ytState === 5)) {
+            player.playVideo();
+          }
+          return;
+        }
         const cur = Number(player.getCurrentTime?.() || 0);
         const dur = Number(player.getDuration?.() || 0);
         if (!isSeeking) setCurrentTime(cur);
@@ -359,7 +367,6 @@ export default function RoomMusicPlayer({
           setDuration(dur);
           reportDurationOnce(current.id, dur);
         }
-        const ytState = player.getPlayerState?.();
         if (
           isHostRef.current &&
           roomIsPlayingRef.current &&

@@ -44,6 +44,7 @@ const roomMusicStates = new Map();
 const roomMusicTimers = new Map();
 const roomLiveUsers = new Map(); // roomId -> Map<socketId, { userId, username, avatarUrl }>
 const recentJoinBroadcasts = new Map(); // `${roomId}:${userId}` -> timestamp
+const pendingLeaveTimers = new Map(); // `${roomId}:${userId}` -> timeoutId
 
 function getLiveUsersList(roomId) {
   const key = String(roomId || '').trim();
@@ -88,6 +89,44 @@ function emitRoomLiveUsers(io, roomId) {
   io.emit('roomshub_total_live', { totalLive: getTotalRoomHubLiveCount() });
 }
 
+function scheduleLeaveBroadcast(io, roomId, removedUser) {
+  if (!removedUser?.username) return;
+  const uid = String(removedUser.userId || 'system');
+  const key = `${roomId}:${uid}`;
+  if (pendingLeaveTimers.has(key)) clearTimeout(pendingLeaveTimers.get(key));
+  const timer = setTimeout(() => {
+    pendingLeaveTimers.delete(key);
+    const stillInRoom = getLiveUsersList(roomId).some((u) => String(u.userId) === uid);
+    if (stillInRoom) return;
+    const leaveText = `@${removedUser.username} left the room`;
+    RoomMessage.create({
+      roomId,
+      senderId: uid,
+      senderName: removedUser.username,
+      text: leaveText,
+      isSystem: true,
+      systemType: 'leave',
+    })
+      .then((sysDoc) => {
+        io.to(`hub_room:${roomId}`).emit('room_message_received', {
+          roomId,
+          message: {
+            id: String(sysDoc._id),
+            roomId,
+            senderId: sysDoc.senderId,
+            senderName: sysDoc.senderName,
+            text: sysDoc.text,
+            isSystem: true,
+            systemType: 'leave',
+            createdAt: sysDoc.createdAt,
+          },
+        });
+      })
+      .catch(() => {});
+  }, 2500);
+  pendingLeaveTimers.set(key, timer);
+}
+
 function removeSocketFromAllRooms(io, socketId) {
   for (const [roomId, map] of roomLiveUsers.entries()) {
     if (map.has(socketId)) {
@@ -95,36 +134,7 @@ function removeSocketFromAllRooms(io, socketId) {
       map.delete(socketId);
       if (map.size === 0) roomLiveUsers.delete(roomId);
       emitRoomLiveUsers(io, roomId);
-      const stillInRoom = getLiveUsersList(roomId).some(
-        (u) => String(u.userId) === String(removedUser?.userId)
-      );
-      if (!stillInRoom && removedUser?.username) {
-        const leaveText = `@${removedUser.username} left the room`;
-        RoomMessage.create({
-          roomId,
-          senderId: String(removedUser.userId || 'system'),
-          senderName: removedUser.username,
-          text: leaveText,
-          isSystem: true,
-          systemType: 'leave',
-        })
-          .then((sysDoc) => {
-            io.to(`hub_room:${roomId}`).emit('room_message_received', {
-              roomId,
-              message: {
-                id: String(sysDoc._id),
-                roomId,
-                senderId: sysDoc.senderId,
-                senderName: sysDoc.senderName,
-                text: sysDoc.text,
-                isSystem: true,
-                systemType: 'leave',
-                createdAt: sysDoc.createdAt,
-              },
-            });
-          })
-          .catch(() => {});
-      }
+      scheduleLeaveBroadcast(io, roomId, removedUser);
     }
   }
 }
@@ -516,7 +526,7 @@ function registerRoomsHub(io, app) {
         // Emit cached/DB music state immediately so song starts without waiting for chat history
         const musicStatePromise = loadRoomMusicState(roomId);
         if (roomMusicStates.has(String(roomId).trim())) {
-          socket.emit('room_music_state', { roomId, music: roomMusicStates.get(String(roomId).trim()) });
+          socket.emit('room_music_state', { roomId, music: roomMusicStates.get(String(roomId).trim()), serverNow: Date.now() });
         }
 
         // Track live user in room BEFORE setting socket.id so we know if user was already in room
@@ -524,6 +534,11 @@ function registerRoomsHub(io, app) {
         if (!roomLiveUsers.has(cleanRoomId)) roomLiveUsers.set(cleanRoomId, new Map());
         const roomMap = roomLiveUsers.get(cleanRoomId);
         const targetUid = uid || socket.id;
+        const leaveTimerKey = `${cleanRoomId}:${targetUid}`;
+        if (pendingLeaveTimers.has(leaveTimerKey)) {
+          clearTimeout(pendingLeaveTimers.get(leaveTimerKey));
+          pendingLeaveTimers.delete(leaveTimerKey);
+        }
         const wasAlreadyInRoom = Array.from(roomMap.values()).some(
           (u) => String(u.userId) === String(targetUid)
         );
@@ -565,7 +580,7 @@ function registerRoomsHub(io, app) {
         const nextCursor = hasMore && messages.length > 0 ? messages[0].createdAt : null;
 
         socket.emit('room_messages_history', { roomId, messages, hasMore, nextCursor });
-        socket.emit('room_music_state', { roomId, music: musicState });
+        socket.emit('room_music_state', { roomId, music: musicState, serverNow: Date.now() });
 
         const joinKey = `${cleanRoomId}:${targetUid}`;
         const lastJoinAt = recentJoinBroadcasts.get(joinKey) || 0;
@@ -613,36 +628,7 @@ function registerRoomsHub(io, app) {
         map.delete(socket.id);
         if (map.size === 0) roomLiveUsers.delete(cleanRoomId);
         emitRoomLiveUsers(io, cleanRoomId);
-        const stillInRoom = getLiveUsersList(cleanRoomId).some(
-          (u) => String(u.userId) === String(removedUser?.userId)
-        );
-        if (!stillInRoom && removedUser?.username) {
-          const leaveText = `@${removedUser.username} left the room`;
-          RoomMessage.create({
-            roomId: cleanRoomId,
-            senderId: String(removedUser.userId || 'system'),
-            senderName: removedUser.username,
-            text: leaveText,
-            isSystem: true,
-            systemType: 'leave',
-          })
-            .then((sysDoc) => {
-              io.to(`hub_room:${cleanRoomId}`).emit('room_message_received', {
-                roomId: cleanRoomId,
-                message: {
-                  id: String(sysDoc._id),
-                  roomId: cleanRoomId,
-                  senderId: sysDoc.senderId,
-                  senderName: sysDoc.senderName,
-                  text: sysDoc.text,
-                  isSystem: true,
-                  systemType: 'leave',
-                  createdAt: sysDoc.createdAt,
-                },
-              });
-            })
-            .catch(() => {});
-        }
+        scheduleLeaveBroadcast(io, cleanRoomId, removedUser);
       }
     });
 
@@ -958,7 +944,7 @@ function registerRoomsHub(io, app) {
 
       persistRoomMusicState(roomId, state);
       scheduleRoomMusicTimer(io, roomId);
-      io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: state });
+      io.to(`hub_room:${roomId}`).emit('room_music_state', { roomId, music: state, serverNow: Date.now() });
     });
   });
 }
