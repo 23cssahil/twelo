@@ -1066,6 +1066,9 @@ export default function Dashboard() {
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search);
       if (p.get('room') || p.get('code')) return 'roomsHub';
+      try {
+        if (sessionStorage.getItem('twelo_pending_room_invite')) return 'roomsHub';
+      } catch {}
     }
     return 'home';
   });

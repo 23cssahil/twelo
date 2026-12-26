@@ -768,32 +768,48 @@ const activeTypingLabel = useMemo(() => {
 
   
   useEffect(() => {
-    if (typeof window === 'undefined' || !userId) return;
+    if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const urlRoomId = params.get('room');
     const urlCode = params.get('code') || '';
-    if (!urlRoomId && !urlCode) return;
+    if (urlRoomId || urlCode) {
+      try {
+        sessionStorage.setItem('twelo_pending_room_invite', JSON.stringify({ room: urlRoomId || '', code: urlCode }));
+      } catch {}
+    }
+    if (!userId) return;
+
+    let targetRoomId = urlRoomId;
+    let targetCode = urlCode;
+    if (!targetRoomId && !targetCode) {
+      try {
+        const raw = sessionStorage.getItem('twelo_pending_room_invite');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          targetRoomId = parsed?.room || '';
+          targetCode = parsed?.code || '';
+        }
+      } catch {}
+    }
+    if (!targetRoomId && !targetCode) return;
 
     const target =
-      (urlRoomId && store.byId[urlRoomId]) ||
-      rooms.find((r) => urlCode && String(r.inviteCode).toUpperCase() === urlCode.toUpperCase());
+      (targetRoomId && store.byId[targetRoomId]) ||
+      rooms.find((r) => targetCode && String(r.inviteCode).toUpperCase() === targetCode.toUpperCase());
 
     if (target) {
-      if (urlCode) {
-        setUnlockInputs((prev) => ({ ...prev, [target.id]: urlCode }));
+      try {
+        sessionStorage.removeItem('twelo_pending_room_invite');
+      } catch {}
+      if (targetCode) {
+        setUnlockInputs((prev) => ({ ...prev, [target.id]: targetCode }));
       }
       setActiveRoomId(target.id);
-      if (socket?.connected) {
-        socket.emit('join_custom_room', {
-          roomId: target.id,
-          userId,
-          passcode: urlCode,
-          room: target,
-        });
+      if (urlRoomId || urlCode) {
+        window.history.replaceState({}, '', window.location.pathname);
       }
-      window.history.replaceState({}, '', window.location.pathname);
     }
-  }, [store.byId, rooms, userId, socket]);
+  }, [store.byId, rooms, userId]);
 
   
   /* ROOMS_HUB_SYNC_FIX */
@@ -1003,7 +1019,7 @@ const activeTypingLabel = useMemo(() => {
   const handleShareRoom = async (room) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const shareUrl = `${origin}/?room=${encodeURIComponent(room.id)}&code=${encodeURIComponent(room.inviteCode || '')}`;
-    const shareText = `Twelo Room join karo: "${room.title}" | Code: ${room.inviteCode} | ${shareUrl}`;
+    const shareText = `Twelo Room join karo: "${room.title}" | Code: ${room.inviteCode}`;
 
     try {
       if (navigator?.share) {
@@ -2143,16 +2159,23 @@ const activeTypingLabel = useMemo(() => {
                     <div
                       key={msg.id}
                       style={{
-                        alignSelf: 'center',
-                        padding: '4px 12px',
-                        borderRadius: 999,
-                        background: isLeave ? '#fee2e2' : '#dcfce7',
-                        color: isLeave ? '#dc2626' : '#16a34a',
-                        fontSize: '0.74rem',
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        textAlign: 'center',
+                        padding: '7px 14px',
+                        borderRadius: 12,
+                        background: isLeave
+                          ? 'linear-gradient(90deg, rgba(254,226,226,0.45) 0%, #fee2e2 50%, rgba(254,226,226,0.45) 100%)'
+                          : 'linear-gradient(90deg, rgba(220,252,231,0.45) 0%, #dcfce7 50%, rgba(220,252,231,0.45) 100%)',
+                        border: isLeave ? '1px solid #fecaca' : '1px solid #86efac',
+                        color: isLeave ? '#dc2626' : '#15803d',
+                        fontSize: '0.78rem',
                         fontWeight: 700,
+                        boxShadow: isLeave ? 'none' : '0 2px 12px rgba(34, 197, 94, 0.18)',
+                        letterSpacing: 0.15,
                       }}
                     >
-                      {msg.text}
+                      {isLeave ? msg.text : `✨ ${msg.text} ✨`}
                     </div>
                   );
                 }
