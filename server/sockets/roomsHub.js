@@ -1,6 +1,10 @@
 const HubRoom = require('../models/HubRoom');
 const RoomMessage = require('../models/RoomMessage');
+const RoomDirectMessage = require('../models/RoomDirectMessage');
 const User = require('../models/User');
+
+const userProfileCache = new Map(); // userId -> { username, avatarUrl, cachedAt }
+const USER_CACHE_TTL_MS = 5 * 60 * 1000;
 
 function serializeRoom(doc) {
   return {
@@ -94,13 +98,31 @@ function removeSocketFromAllRooms(io, socketId) {
         (u) => String(u.userId) === String(removedUser?.userId)
       );
       if (!stillInRoom && removedUser?.username) {
-        io.to(`hub_room:${roomId}`).emit('room_system_event', {
+        const leaveText = `@${removedUser.username} left the room`;
+        RoomMessage.create({
           roomId,
-          type: 'leave',
-          username: removedUser.username,
-          text: `@${removedUser.username} left the room`,
-          createdAt: new Date().toISOString(),
-        });
+          senderId: String(removedUser.userId || 'system'),
+          senderName: removedUser.username,
+          text: leaveText,
+          isSystem: true,
+          systemType: 'leave',
+        })
+          .then((sysDoc) => {
+            io.to(`hub_room:${roomId}`).emit('room_message_received', {
+              roomId,
+              message: {
+                id: String(sysDoc._id),
+                roomId,
+                senderId: sysDoc.senderId,
+                senderName: sysDoc.senderName,
+                text: sysDoc.text,
+                isSystem: true,
+                systemType: 'leave',
+                createdAt: sysDoc.createdAt,
+              },
+            });
+          })
+          .catch(() => {});
       }
     }
   }
@@ -248,22 +270,34 @@ function getRoomMusicState(roomId) {
 }
 
 async function serializeRoomMessagesWithAvatars(history = []) {
-  const missing = history.filter((m) => !m.senderAvatar);
+  const missing = history.filter((m) => !m.isSystem && !m.senderAvatar);
   const avatarById = {};
   const avatarByUsername = {};
 
   if (missing.length > 0) {
     try {
-      const objectIds = [...new Set(missing.map((m) => String(m.senderId || '').trim()).filter((id) => /^[a-fA-F0-9]{24}$/.test(id)))];
+      const uncachedIds = [];
+      for (const m of missing) {
+        const sid = String(m.senderId || '').trim();
+        const cached = userProfileCache.get(sid);
+        if (cached && Date.now() - cached.cachedAt < USER_CACHE_TTL_MS) {
+          if (cached.avatarUrl) avatarById[sid] = cached.avatarUrl;
+        } else if (/^[a-fA-F0-9]{24}$/.test(sid)) {
+          uncachedIds.push(sid);
+        }
+      }
+      const objectIds = [...new Set(uncachedIds)];
       const usernames = [...new Set(missing.map((m) => String(m.senderName || '').replace(/^@/, '').trim()).filter(Boolean))];
       const orClauses = [];
       if (objectIds.length) orClauses.push({ _id: { $in: objectIds } });
-      if (usernames.length) orClauses.push({ username: { $in: usernames } });
+      if (!objectIds.length && usernames.length) orClauses.push({ username: { $in: usernames } });
       if (orClauses.length) {
         const users = await User.find({ $or: orClauses }).select('_id username avatarUrl').lean();
         for (const u of users) {
+          const uid = String(u._id);
+          userProfileCache.set(uid, { username: u.username, avatarUrl: u.avatarUrl || '', cachedAt: Date.now() });
           if (u.avatarUrl) {
-            avatarById[String(u._id)] = u.avatarUrl;
+            avatarById[uid] = u.avatarUrl;
             if (u.username) avatarByUsername[String(u.username).toLowerCase()] = u.avatarUrl;
           }
         }
@@ -281,7 +315,10 @@ async function serializeRoomMessagesWithAvatars(history = []) {
       senderId: m.senderId,
       senderName: m.senderName,
       senderAvatar: m.senderAvatar || avatarById[String(m.senderId)] || avatarByUsername[cleanName] || '',
-      text: m.text,
+      text: m.text || '',
+      emojiUrl: m.emojiUrl || '',
+      isSystem: Boolean(m.isSystem),
+      systemType: m.systemType || '',
       createdAt: m.createdAt,
     };
   });
@@ -501,26 +538,43 @@ function registerRoomsHub(io, app) {
         ).length > 1;
         emitRoomLiveUsers(io, cleanRoomId);
         if (!wasAlreadyInRoom && resolvedName) {
-          io.to(`hub_room:${cleanRoomId}`).emit('room_system_event', {
+          const joinText = `@${resolvedName} joined the room`;
+          const sysDoc = await RoomMessage.create({
             roomId: cleanRoomId,
-            type: 'join',
-            username: resolvedName,
-            text: `@${resolvedName} joined the room`,
-            createdAt: new Date().toISOString(),
+            senderId: uid || 'system',
+            senderName: resolvedName,
+            text: joinText,
+            isSystem: true,
+            systemType: 'join',
+          });
+          socket.to(`hub_room:${cleanRoomId}`).emit('room_message_received', {
+            roomId: cleanRoomId,
+            message: {
+              id: String(sysDoc._id),
+              roomId: cleanRoomId,
+              senderId: sysDoc.senderId,
+              senderName: sysDoc.senderName,
+              text: sysDoc.text,
+              isSystem: true,
+              systemType: 'join',
+              createdAt: sysDoc.createdAt,
+            },
           });
         }
 
         const limit = 20;
-        const docsDesc = await RoomMessage.find({ roomId }).sort({ createdAt: -1, _id: -1 }).limit(limit + 1).lean();
+        const [docsDesc, musicState] = await Promise.all([
+          RoomMessage.find({ roomId }).sort({ createdAt: -1, _id: -1 }).limit(limit + 1).lean(),
+          loadRoomMusicState(roomId),
+        ]);
         const hasMore = docsDesc.length > limit;
         const pageAsc = (hasMore ? docsDesc.slice(0, limit) : docsDesc).reverse();
         const messages = await serializeRoomMessagesWithAvatars(pageAsc);
         const nextCursor = hasMore && messages.length > 0 ? messages[0].createdAt : null;
 
         socket.emit('room_messages_history', { roomId, messages, hasMore, nextCursor });
-        const musicState = await loadRoomMusicState(roomId);
         socket.emit('room_music_state', { roomId, music: musicState });
-        await broadcastRooms(io);
+        broadcastRooms(io).catch(() => {});
       } catch (err) {
         socket.emit('rooms_hub_error', { message: err.message });
       }
@@ -540,13 +594,31 @@ function registerRoomsHub(io, app) {
           (u) => String(u.userId) === String(removedUser?.userId)
         );
         if (!stillInRoom && removedUser?.username) {
-          io.to(`hub_room:${cleanRoomId}`).emit('room_system_event', {
+          const leaveText = `@${removedUser.username} left the room`;
+          RoomMessage.create({
             roomId: cleanRoomId,
-            type: 'leave',
-            username: removedUser.username,
-            text: `@${removedUser.username} left the room`,
-            createdAt: new Date().toISOString(),
-          });
+            senderId: String(removedUser.userId || 'system'),
+            senderName: removedUser.username,
+            text: leaveText,
+            isSystem: true,
+            systemType: 'leave',
+          })
+            .then((sysDoc) => {
+              io.to(`hub_room:${cleanRoomId}`).emit('room_message_received', {
+                roomId: cleanRoomId,
+                message: {
+                  id: String(sysDoc._id),
+                  roomId: cleanRoomId,
+                  senderId: sysDoc.senderId,
+                  senderName: sysDoc.senderName,
+                  text: sysDoc.text,
+                  isSystem: true,
+                  systemType: 'leave',
+                  createdAt: sysDoc.createdAt,
+                },
+              });
+            })
+            .catch(() => {});
         }
       }
     });
@@ -555,22 +627,65 @@ function registerRoomsHub(io, app) {
       socket.emit('roomshub_total_live', { totalLive: getTotalRoomHubLiveCount() });
     });
 
-    socket.on('room_dm_send', ({ roomId, toUserId, fromUserId, fromUsername, fromAvatar, text } = {}) => {
+    socket.on('get_room_dms', async ({ userId } = {}) => {
+      const uid = String(userId || '').trim();
+      if (!uid) return;
+      try {
+        const docs = await RoomDirectMessage.find({
+          $or: [{ fromUserId: uid }, { toUserId: uid }],
+        })
+          .sort({ createdAt: 1 })
+          .limit(200)
+          .lean();
+        socket.emit('room_dms_history', {
+          dms: docs.map((d) => ({
+            id: String(d._id),
+            roomId: d.roomId || '',
+            fromUserId: d.fromUserId,
+            fromUsername: d.fromUsername || 'Member',
+            fromAvatar: d.fromAvatar || '',
+            toUserId: d.toUserId,
+            toUsername: d.toUsername || 'Member',
+            toAvatar: d.toAvatar || '',
+            text: d.text,
+            createdAt: d.createdAt,
+          })),
+        });
+      } catch {}
+    });
+
+    socket.on('room_dm_send', async ({ roomId, toUserId, toUsername, toAvatar, fromUserId, fromUsername, fromAvatar, text } = {}) => {
       const cleanRoomId = String(roomId || '').trim();
       const targetId = String(toUserId || '').trim();
       const senderId = String(fromUserId || '').trim();
       const cleanText = String(text || '').trim();
       if (!targetId || !senderId || !cleanText) return;
 
+      let savedDoc = null;
+      try {
+        savedDoc = await RoomDirectMessage.create({
+          roomId: cleanRoomId,
+          fromUserId: senderId,
+          fromUsername: String(fromUsername || 'Member').replace(/^@/, '').trim(),
+          fromAvatar: String(fromAvatar || ''),
+          toUserId: targetId,
+          toUsername: String(toUsername || 'Member').replace(/^@/, '').trim(),
+          toAvatar: String(toAvatar || ''),
+          text: cleanText,
+        });
+      } catch {}
+
       const dmPayload = {
-        id: `dm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: savedDoc ? String(savedDoc._id) : `dm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         roomId: cleanRoomId,
         fromUserId: senderId,
         fromUsername: String(fromUsername || 'Member').replace(/^@/, '').trim(),
         fromAvatar: String(fromAvatar || ''),
         toUserId: targetId,
+        toUsername: String(toUsername || 'Member').replace(/^@/, '').trim(),
+        toAvatar: String(toAvatar || ''),
         text: cleanText,
-        createdAt: new Date().toISOString(),
+        createdAt: savedDoc ? savedDoc.createdAt : new Date().toISOString(),
       };
 
       const targetSockets = new Set();
@@ -598,26 +713,35 @@ function registerRoomsHub(io, app) {
       removeSocketFromAllRooms(io, socket.id);
     });
 
-    socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, clientMsgId, text } = {}) => {
+    socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, clientMsgId, text, emojiUrl } = {}) => {
       try {
         const cleanText = String(text || '').trim();
+        const cleanEmojiUrl = String(emojiUrl || '').trim();
         const uid = String(senderId || '').trim();
-        if (!roomId || !uid || !cleanText) return;
+        if (!roomId || !uid || (!cleanText && !cleanEmojiUrl)) return;
 
         const doc = await HubRoom.findOne({ roomId, isActive: true }).lean();
         if (!doc) return;
 
         let avatar = String(senderAvatar || '').trim();
         if (!avatar) {
-          try {
-            let u = /^[a-fA-F0-9]{24}$/.test(uid)
-              ? await User.findById(uid).select('avatarUrl').lean()
-              : null;
-            if (!u && senderName) {
-              u = await User.findOne({ username: String(senderName).replace(/^@/, '').trim() }).select('avatarUrl').lean();
-            }
-            if (u?.avatarUrl) avatar = String(u.avatarUrl);
-          } catch { }
+          const cached = userProfileCache.get(uid);
+          if (cached?.avatarUrl) {
+            avatar = cached.avatarUrl;
+          } else {
+            try {
+              let u = /^[a-fA-F0-9]{24}$/.test(uid)
+                ? await User.findById(uid).select('avatarUrl').lean()
+                : null;
+              if (!u && senderName) {
+                u = await User.findOne({ username: String(senderName).replace(/^@/, '').trim() }).select('avatarUrl').lean();
+              }
+              if (u?.avatarUrl) {
+                avatar = String(u.avatarUrl);
+                userProfileCache.set(uid, { username: senderName, avatarUrl: avatar, cachedAt: Date.now() });
+              }
+            } catch { }
+          }
         }
 
         const msg = await RoomMessage.create({
@@ -626,6 +750,7 @@ function registerRoomsHub(io, app) {
           senderName: senderName || 'Member',
           senderAvatar: avatar,
           text: cleanText,
+          emojiUrl: cleanEmojiUrl,
         });
 
         io.to(`hub_room:${roomId}`).emit('room_message_received', {
@@ -637,7 +762,8 @@ function registerRoomsHub(io, app) {
             senderId: msg.senderId,
             senderName: msg.senderName,
             senderAvatar: msg.senderAvatar || '',
-            text: msg.text,
+            text: msg.text || '',
+            emojiUrl: msg.emojiUrl || '',
             createdAt: msg.createdAt,
           },
         });
@@ -737,6 +863,22 @@ function registerRoomsHub(io, app) {
         state.isPlaying = true;
         state.startedAt = now;
         state.pausedAt = 0;
+      } else if (action === 'set_title') {
+        const vid = String(payload.videoId || '').trim();
+        const newTitle = String(payload.title || '').trim().slice(0, 80);
+        if (!vid || !newTitle) return;
+        let changed = false;
+        if (state.current && state.current.videoId === vid) {
+          state.current.title = newTitle;
+          changed = true;
+        }
+        for (const q of state.queue) {
+          if (q.videoId === vid) {
+            q.title = newTitle;
+            changed = true;
+          }
+        }
+        if (!changed) return;
       } else if (action === 'set_duration') {
         if (!state.current) return;
         if (payload.trackId && String(state.current.id) !== String(payload.trackId)) return;

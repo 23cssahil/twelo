@@ -1,4 +1,4 @@
-﻿const mongoose = require('mongoose');
+const mongoose = require('mongoose');
 
 const roomMessageSchema = new mongoose.Schema(
   {
@@ -6,7 +6,10 @@ const roomMessageSchema = new mongoose.Schema(
     senderId: { type: String, required: true, index: true },
     senderName: { type: String, required: true },
     senderAvatar: { type: String, default: '' },
-    text: { type: String, required: true, trim: true },
+    text: { type: String, default: '', trim: true },
+    emojiUrl: { type: String, default: '' },
+    isSystem: { type: Boolean, default: false },
+    systemType: { type: String, enum: ['', 'join', 'leave'], default: '' },
   },
   { timestamps: true }
 );

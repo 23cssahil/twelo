@@ -236,17 +236,17 @@ export default function RoomMusicPlayer({
 
               if (effectivePlayingRef.current) {
                 event.target.playVideo();
-                // Only fallback to muted if browser genuinely blocked unmuted autoplay after 2s
+                // Fast fallback to muted autoplay if browser blocked unmuted autoplay
                 setTimeout(() => {
                   try {
                     const st = event.target.getPlayerState?.();
-                    if (effectivePlayingRef.current && (st === -1 || st === 5) && !event.target.isMuted?.()) {
+                    if (effectivePlayingRef.current && st !== 1 && st !== 3 && !event.target.isMuted?.()) {
                       event.target.mute();
                       setMuted(true);
                       event.target.playVideo();
                     }
                   } catch {}
-                }, 2000);
+                }, 450);
               } else {
                 event.target.pauseVideo();
               }
@@ -380,7 +380,7 @@ export default function RoomMusicPlayer({
     return () => clearInterval(timer);
   }, [playerReady, current?.id, isSeeking]);
 
-  const handleAdd = async (playNow = false) => {
+  const handleAdd = (playNow = false) => {
     const raw = urlInput.trim();
     const vid = extractYouTubeId(raw);
     if (!vid) {
@@ -394,14 +394,19 @@ export default function RoomMusicPlayer({
     }
     setUrlInput('');
 
-    const fetchedTitle = await fetchYouTubeTitle(vid);
     emitAction({
       action: 'add',
       url: raw,
       videoId: vid,
-      title: fetchedTitle || `YouTube • ${vid}`,
+      title: `YouTube • ${vid}`,
       addedBy: currentUserName || 'Host',
       playNow,
+    });
+
+    fetchYouTubeTitle(vid).then((fetchedTitle) => {
+      if (fetchedTitle) {
+        emitAction({ action: 'set_title', videoId: vid, title: fetchedTitle });
+      }
     });
   };
 

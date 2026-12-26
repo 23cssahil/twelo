@@ -19,6 +19,27 @@ function stripYouTubeUrls(text = '') {
 }
 
 const ytTitleCache = new Map();
+let notoEmojiCache = null;
+
+async function fetchNotoAnimatedEmojis() {
+  if (notoEmojiCache) return notoEmojiCache;
+  try {
+    const res = await fetch('https://googlefonts.github.io/noto-emoji-animation/data/api.json');
+    if (!res.ok) return [];
+    const data = await res.json();
+    const icons = Array.isArray(data?.icons) ? data.icons : [];
+    notoEmojiCache = icons
+      .filter((ic) => ic?.codepoint)
+      .map((ic) => ({
+        codepoint: String(ic.codepoint).toLowerCase(),
+        tags: Array.isArray(ic.tags) ? ic.tags : [],
+        url: `https://fonts.gstatic.com/s/e/notoemoji/latest/${String(ic.codepoint).toLowerCase()}/512.webp`,
+      }));
+    return notoEmojiCache;
+  } catch {
+    return [];
+  }
+}
 
 function YouTubeChatPreview({ videoId }) {
   const [title, setTitle] = useState(() => ytTitleCache.get(videoId) || '');
@@ -294,9 +315,14 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom, 
   const [totalRoomHubLive, setTotalRoomHubLive] = useState(0);
   const [menuView, setMenuView] = useState('main');
   const [showDmInbox, setShowDmInbox] = useState(false);
+  const [dmWindowMode, setDmWindowMode] = useState('normal'); // 'normal' | 'minimized' | 'maximized'
   const [activeDmUser, setActiveDmUser] = useState(null);
   const [dmByUserId, setDmByUserId] = useState({});
   const [dmInput, setDmInput] = useState('');
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [notoEmojis, setNotoEmojis] = useState(() => notoEmojiCache || []);
+  const [emojiSearch, setEmojiSearch] = useState('');
+  const [loadingEmojis, setLoadingEmojis] = useState(false);
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
   const [musicByRoom, setMusicByRoom] = useState({});
   const [isMusicSparkling, setIsMusicSparkling] = useState(false);
@@ -592,6 +618,36 @@ const activeTypingLabel = useMemo(() => {
       }));
     };
 
+    const handleRoomDmsHistory = ({ dms } = {}) => {
+      if (!Array.isArray(dms) || dms.length === 0) return;
+      setDmByUserId((prev) => {
+        const next = { ...prev };
+        for (const dm of dms) {
+          const fromId = String(dm.fromUserId || '').trim();
+          const toId = String(dm.toUserId || '').trim();
+          if (!fromId || !toId) continue;
+          const isFromMe = fromId === String(userId);
+          const peerId = isFromMe ? toId : fromId;
+          const existing = next[peerId] || {
+            user: {
+              userId: peerId,
+              username: isFromMe ? (dm.toUsername || 'Member') : (dm.fromUsername || 'Member'),
+              avatarUrl: isFromMe ? (dm.toAvatar || '') : (dm.fromAvatar || ''),
+            },
+            messages: [],
+            unread: 0,
+          };
+          if (!existing.messages.some((m) => m.id === dm.id)) {
+            next[peerId] = {
+              ...existing,
+              messages: [...existing.messages, dm],
+            };
+          }
+        }
+        return next;
+      });
+    };
+
     const handleRoomDmReceived = (dm = {}) => {
       const fromId = String(dm.fromUserId || '').trim();
       const toId = String(dm.toUserId || '').trim();
@@ -637,11 +693,13 @@ const activeTypingLabel = useMemo(() => {
     socket.on('room_live_users', handleRoomLiveUsers);
     socket.on('roomshub_total_live', handleRoomHubTotalLive);
     socket.on('room_system_event', handleRoomSystemEvent);
+    socket.on('room_dms_history', handleRoomDmsHistory);
     socket.on('room_dm_received', handleRoomDmReceived);
 
     if (socket.connected) {
       socket.emit('get_live_rooms', { userId });
       socket.emit('get_roomshub_total_live');
+      if (userId) socket.emit('get_room_dms', { userId });
     }
 
     return () => {
@@ -656,6 +714,7 @@ const activeTypingLabel = useMemo(() => {
       socket.off('room_live_users', handleRoomLiveUsers);
       socket.off('roomshub_total_live', handleRoomHubTotalLive);
       socket.off('room_system_event', handleRoomSystemEvent);
+      socket.off('room_dms_history', handleRoomDmsHistory);
       socket.off('room_dm_received', handleRoomDmReceived);
       Object.values(roomTypingTimersRef.current).forEach((t) => clearTimeout(t));
       roomTypingTimersRef.current = {};
@@ -722,7 +781,9 @@ const activeTypingLabel = useMemo(() => {
       } catch (_) {}
     };
 
-    loadHistory();
+    if (!socket?.connected) {
+      loadHistory();
+    }
 
     if (socket) {
       const rejoin = () => {
@@ -736,6 +797,7 @@ const activeTypingLabel = useMemo(() => {
         });
         socket.emit('get_room_music', { roomId: activeRoomId });
         socket.emit('get_room_live_users', { roomId: activeRoomId });
+        socket.emit('get_room_dms', { userId });
       };
       if (socket.connected) rejoin();
       socket.on('connect', rejoin);
@@ -979,21 +1041,73 @@ const activeTypingLabel = useMemo(() => {
     setChatInput('');
   };
 
-  const handleAddChatSongToQueue = async (msg, videoId, playNow = false) => {
+  const handleAddChatSongToQueue = (msg, videoId, playNow = false) => {
     if (!socket || !activeRoomId || !videoId) return;
     const msgKey = String(msg.id || msg._id || videoId);
     setQueuedChatMsgIds((prev) => ({ ...prev, [msgKey]: playNow ? 'playing' : 'queued' }));
-    const title = await fetchYouTubeTitle(videoId);
     socket.emit('room_music_action', {
       roomId: String(activeRoomId),
       action: 'add',
       url: `https://www.youtube.com/watch?v=${videoId}`,
       videoId,
-      title: title || `YouTube • ${videoId}`,
+      title: `YouTube • ${videoId}`,
       addedBy: msg.senderName || userName || 'Host',
       playNow,
     });
     setStatusMsg(playNow ? '▶ Song play ho raha hai!' : '✓ Song queue me add ho gaya!');
+    fetchYouTubeTitle(videoId).then((title) => {
+      if (title) {
+        socket.emit('room_music_action', {
+          roomId: String(activeRoomId),
+          action: 'set_title',
+          videoId,
+          title,
+        });
+      }
+    });
+  };
+
+  const handleOpenEmojiPicker = async () => {
+    const next = !showEmojiPicker;
+    setShowEmojiPicker(next);
+    if (next && notoEmojis.length === 0 && !loadingEmojis) {
+      setLoadingEmojis(true);
+      const list = await fetchNotoAnimatedEmojis();
+      setNotoEmojis(list);
+      setLoadingEmojis(false);
+    }
+  };
+
+  const handleSendAnimatedEmoji = (emojiUrl) => {
+    if (!activeRoom || !userId || !emojiUrl) return;
+    const clientMsgId = `cm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const localMsg = {
+      id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      clientMsgId,
+      roomId: activeRoom.id,
+      senderId: userId,
+      senderName: userName,
+      senderAvatar: userAvatar,
+      text: '',
+      emojiUrl,
+      createdAt: new Date().toISOString(),
+    };
+    setMessagesByRoom((prev) => ({
+      ...prev,
+      [activeRoom.id]: [...(prev[activeRoom.id] || []), localMsg],
+    }));
+    if (socket?.connected) {
+      socket.emit('send_room_message', {
+        roomId: activeRoom.id,
+        clientMsgId,
+        senderId: userId,
+        senderName: userName,
+        senderAvatar: userAvatar,
+        text: '',
+        emojiUrl,
+      });
+    }
+    setShowEmojiPicker(false);
   };
 
   const handleAttachPhoto = (e) => {
@@ -1078,6 +1192,7 @@ const activeTypingLabel = useMemo(() => {
         },
       }));
       setActiveDmUser(targetUser);
+      setDmWindowMode('normal');
       setShowDmInbox(true);
       setShowRoomMenu(false);
     };
@@ -1087,6 +1202,8 @@ const activeTypingLabel = useMemo(() => {
       socket.emit('room_dm_send', {
         roomId: activeRoomId,
         toUserId: activeDmUser.userId,
+        toUsername: activeDmUser.username || 'Member',
+        toAvatar: activeDmUser.avatarUrl || '',
         fromUserId: userId,
         fromUsername: userName,
         fromAvatar: userAvatar,
@@ -1590,7 +1707,7 @@ const activeTypingLabel = useMemo(() => {
             </div>
           )}
 
-          {showDmInbox && (
+          {showDmInbox && dmWindowMode === 'minimized' && (
             <div
               style={{
                 position: 'absolute',
@@ -1598,21 +1715,67 @@ const activeTypingLabel = useMemo(() => {
                 left: 12,
                 zIndex: 35,
                 background: '#ffffff',
+                border: '1px solid #cbd5e1',
+                borderRadius: 999,
+                boxShadow: '0 8px 20px rgba(15,23,42,0.14)',
+                padding: '6px 12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setDmWindowMode('normal')}
+                style={{ border: 'none', background: 'transparent', color: '#0f172a', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+              >
+                <span>💬</span>
+                <span>{activeDmUser ? `@${activeDmUser.username}` : 'Personal Messages'}</span>
+              </button>
+              <button
+                type="button"
+                title="Maximize"
+                onClick={() => setDmWindowMode('maximized')}
+                style={{ border: 'none', background: '#f1f5f9', color: '#0f172a', borderRadius: '50%', width: 22, height: 22, fontSize: '0.7rem', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
+              >
+                ⛶
+              </button>
+              <button
+                type="button"
+                title="Close"
+                onClick={() => { setShowDmInbox(false); setDmWindowMode('normal'); }}
+                style={{ border: 'none', background: '#fee2e2', color: '#dc2626', borderRadius: '50%', width: 22, height: 22, fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer', display: 'grid', placeItems: 'center' }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {showDmInbox && dmWindowMode !== 'minimized' && (
+            <div
+              style={{
+                position: 'absolute',
+                top: dmWindowMode === 'maximized' ? 10 : 62,
+                left: dmWindowMode === 'maximized' ? 10 : 12,
+                right: dmWindowMode === 'maximized' ? 10 : undefined,
+                bottom: dmWindowMode === 'maximized' ? 10 : undefined,
+                zIndex: 35,
+                background: '#ffffff',
                 border: '1px solid #e2e8f0',
                 borderRadius: 16,
                 boxShadow: '0 14px 36px rgba(15,23,42,0.2)',
-                width: 300,
-                maxWidth: 'calc(100vw - 24px)',
+                width: dmWindowMode === 'maximized' ? 'auto' : 300,
+                maxWidth: dmWindowMode === 'maximized' ? 'none' : 'calc(100vw - 24px)',
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
-                maxHeight: 380,
+                maxHeight: dmWindowMode === 'maximized' ? 'none' : 380,
               }}
             >
               {activeDmUser ? (
                 <>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid #f1f5f9', background: '#f8fafc' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid #f1f5f9', background: '#f8fafc', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
                       <button
                         type="button"
                         onClick={() => setActiveDmUser(null)}
@@ -1624,15 +1787,34 @@ const activeTypingLabel = useMemo(() => {
                         @{activeDmUser.username}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowDmInbox(false)}
-                      style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer', fontWeight: 700 }}
-                    >
-                      ✕
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        title="Minimize"
+                        onClick={() => setDmWindowMode('minimized')}
+                        style={{ border: 'none', background: '#e2e8f0', color: '#0f172a', borderRadius: 6, width: 24, height: 24, cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem', display: 'grid', placeItems: 'center' }}
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        title={dmWindowMode === 'maximized' ? 'Restore' : 'Maximize'}
+                        onClick={() => setDmWindowMode((m) => (m === 'maximized' ? 'normal' : 'maximized'))}
+                        style={{ border: 'none', background: '#e2e8f0', color: '#0f172a', borderRadius: 6, width: 24, height: 24, cursor: 'pointer', fontWeight: 700, fontSize: '0.74rem', display: 'grid', placeItems: 'center' }}
+                      >
+                        {dmWindowMode === 'maximized' ? '❐' : '⛶'}
+                      </button>
+                      <button
+                        type="button"
+                        title="Close"
+                        onClick={() => { setShowDmInbox(false); setDmWindowMode('normal'); }}
+                        style={{ border: 'none', background: '#fee2e2', color: '#dc2626', borderRadius: 6, width: 24, height: 24, cursor: 'pointer', fontWeight: 700, fontSize: '0.74rem', display: 'grid', placeItems: 'center' }}
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 6, minHeight: 160, maxHeight: 240 }}>
+                  <div style={{ flex: 1, overflowY: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 6, minHeight: 160, maxHeight: dmWindowMode === 'maximized' ? 'none' : 240 }}>
                     {(dmByUserId[String(activeDmUser.userId)]?.messages || []).length === 0 ? (
                       <div style={{ fontSize: '0.76rem', color: '#64748b', textAlign: 'center', marginTop: 24 }}>
                         Say hi to @{activeDmUser.username}!
@@ -1677,17 +1859,36 @@ const activeTypingLabel = useMemo(() => {
                 </>
               ) : (
                 <>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid #f1f5f9', background: '#f8fafc' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid #f1f5f9', background: '#f8fafc', gap: 6 }}>
                     <span style={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a' }}>Personal Messages</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowDmInbox(false)}
-                      style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer', fontWeight: 700 }}
-                    >
-                      ✕
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <button
+                        type="button"
+                        title="Minimize"
+                        onClick={() => setDmWindowMode('minimized')}
+                        style={{ border: 'none', background: '#e2e8f0', color: '#0f172a', borderRadius: 6, width: 24, height: 24, cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem', display: 'grid', placeItems: 'center' }}
+                      >
+                        −
+                      </button>
+                      <button
+                        type="button"
+                        title={dmWindowMode === 'maximized' ? 'Restore' : 'Maximize'}
+                        onClick={() => setDmWindowMode((m) => (m === 'maximized' ? 'normal' : 'maximized'))}
+                        style={{ border: 'none', background: '#e2e8f0', color: '#0f172a', borderRadius: 6, width: 24, height: 24, cursor: 'pointer', fontWeight: 700, fontSize: '0.74rem', display: 'grid', placeItems: 'center' }}
+                      >
+                        {dmWindowMode === 'maximized' ? '❐' : '⛶'}
+                      </button>
+                      <button
+                        type="button"
+                        title="Close"
+                        onClick={() => { setShowDmInbox(false); setDmWindowMode('normal'); }}
+                        style={{ border: 'none', background: '#fee2e2', color: '#dc2626', borderRadius: 6, width: 24, height: 24, cursor: 'pointer', fontWeight: 700, fontSize: '0.74rem', display: 'grid', placeItems: 'center' }}
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ overflowY: 'auto', padding: 8, display: 'grid', gap: 6, maxHeight: 280 }}>
+                  <div style={{ overflowY: 'auto', padding: 8, display: 'grid', gap: 6, flex: 1, maxHeight: dmWindowMode === 'maximized' ? 'none' : 280 }}>
                     {Object.values(dmByUserId).length === 0 ? (
                       <div style={{ fontSize: '0.76rem', color: '#64748b', textAlign: 'center', padding: 16 }}>
                         Koi personal message nahi hai. ☰ → Users in Room se kisi ko bhi message karo.
@@ -1892,41 +2093,56 @@ const activeTypingLabel = useMemo(() => {
                           @{msg.senderName}
                         </div>
                       )}
-                      <div
-                        style={{
-                          padding: msgYtId ? '8px' : msg.imageUrl ? 6 : '10px 14px',
-                          borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                          background: msgYtId
-                            ? 'linear-gradient(135deg, #ffe4ec 0%, #fbcfe8 100%)'
-                            : mine
-                            ? 'linear-gradient(135deg, #0d74e7, #2563eb)'
-                            : '#eef1f5',
-                          color: msgYtId ? '#831843' : mine ? '#ffffff' : '#0f172a',
-                          border: msgYtId ? '1px solid #f9a8d4' : 'none',
-                          fontSize: '0.94rem',
-                          lineHeight: 1.38,
-                          wordBreak: 'break-word',
-                          boxShadow: msgYtId
-                            ? '0 4px 14px rgba(236, 72, 153, 0.16)'
-                            : mine
-                            ? '0 2px 8px rgba(13,116,231,0.18)'
-                            : 'none',
-                        }}
-                      >
-                        {msg.imageUrl && (
-                          <img
-                            src={msg.imageUrl}
-                            alt="attachment"
-                            style={{ maxWidth: 220, borderRadius: 12, display: 'block', marginBottom: msg.text ? 6 : 0 }}
-                          />
-                        )}
-                        {msgYtId && <YouTubeChatPreview videoId={msgYtId} />}
-                        {captionText && (
-                          <div style={{ marginTop: msgYtId ? 5 : 0 }}>
-                            {renderMessageText(captionText, mine && !msgYtId)}
-                          </div>
-                        )}
-                      </div>
+                      {msg.emojiUrl ? (
+                        <img
+                          src={msg.emojiUrl}
+                          alt="emoji"
+                          style={{
+                            width: 68,
+                            height: 68,
+                            objectFit: 'contain',
+                            display: 'block',
+                            background: 'transparent',
+                            filter: 'drop-shadow(0 2px 6px rgba(15,23,42,0.12))',
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            padding: msgYtId ? '8px' : msg.imageUrl ? 6 : '10px 14px',
+                            borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                            background: msgYtId
+                              ? 'linear-gradient(135deg, #ffe4ec 0%, #fbcfe8 100%)'
+                              : mine
+                              ? 'linear-gradient(135deg, #0d74e7, #2563eb)'
+                              : '#eef1f5',
+                            color: msgYtId ? '#831843' : mine ? '#ffffff' : '#0f172a',
+                            border: msgYtId ? '1px solid #f9a8d4' : 'none',
+                            fontSize: '0.94rem',
+                            lineHeight: 1.38,
+                            wordBreak: 'break-word',
+                            boxShadow: msgYtId
+                              ? '0 4px 14px rgba(236, 72, 153, 0.16)'
+                              : mine
+                              ? '0 2px 8px rgba(13,116,231,0.18)'
+                              : 'none',
+                          }}
+                        >
+                          {msg.imageUrl && (
+                            <img
+                              src={msg.imageUrl}
+                              alt="attachment"
+                              style={{ maxWidth: 220, borderRadius: 12, display: 'block', marginBottom: msg.text ? 6 : 0 }}
+                            />
+                          )}
+                          {msgYtId && <YouTubeChatPreview videoId={msgYtId} />}
+                          {captionText && (
+                            <div style={{ marginTop: msgYtId ? 5 : 0 }}>
+                              {renderMessageText(captionText, mine && !msgYtId)}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <div
                         style={{
                           fontSize: '0.7rem',
@@ -2029,6 +2245,95 @@ const activeTypingLabel = useMemo(() => {
               onChange={handleAttachPhoto}
               style={{ display: 'none' , flex: '1 1 auto', minWidth: 0, width: '100%'}}
             />
+            {showEmojiPicker && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 68,
+                  left: 12,
+                  right: 12,
+                  maxWidth: 340,
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: 16,
+                  boxShadow: '0 12px 32px rgba(15,23,42,0.18)',
+                  padding: 10,
+                  zIndex: 40,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    value={emojiSearch}
+                    onChange={(e) => setEmojiSearch(e.target.value)}
+                    placeholder="Search animated emoji..."
+                    style={{
+                      flex: 1,
+                      padding: '6px 10px',
+                      borderRadius: 999,
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.78rem',
+                      outline: 'none',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEmojiPicker(false)}
+                    style={{ border: 'none', background: '#f1f5f9', color: '#0f172a', borderRadius: '50%', width: 26, height: 26, cursor: 'pointer', fontWeight: 700 }}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(6, 1fr)',
+                    gap: 6,
+                    maxHeight: 200,
+                    overflowY: 'auto',
+                  }}
+                >
+                  {loadingEmojis ? (
+                    <div style={{ gridColumn: '1 / -1', textAlign: 'center', fontSize: '0.78rem', color: '#64748b', padding: 16 }}>
+                      Loading animated emojis...
+                    </div>
+                  ) : (
+                    notoEmojis
+                      .filter((em) => {
+                        const q = emojiSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return em.tags.some((t) => String(t).toLowerCase().includes(q)) || em.codepoint.includes(q);
+                      })
+                      .slice(0, 72)
+                      .map((em) => (
+                        <button
+                          key={em.codepoint}
+                          type="button"
+                          onClick={() => handleSendAnimatedEmoji(em.url)}
+                          style={{
+                            border: 'none',
+                            background: '#f8fafc',
+                            borderRadius: 10,
+                            padding: 4,
+                            cursor: 'pointer',
+                            display: 'grid',
+                            placeItems: 'center',
+                          }}
+                        >
+                          <img
+                            src={em.url}
+                            alt={em.tags?.[0] || 'emoji'}
+                            loading="lazy"
+                            style={{ width: 38, height: 38, objectFit: 'contain', display: 'block' }}
+                          />
+                        </button>
+                      ))
+                  )}
+                </div>
+              </div>
+            )}
             <div
               style={{
                 flex: 1,
@@ -2048,27 +2353,24 @@ const activeTypingLabel = useMemo(() => {
             >
               <button
                 type="button"
-                aria-label="Attach photo"
-                title="Send photo"
-                onClick={() => fileInputRef.current?.click()}
+                aria-label="Animated Emoji"
+                title="Send Animated Emoji"
+                onClick={handleOpenEmojiPicker}
                 style={{
                   width: 34,
                   height: 34,
                   borderRadius: '50%',
                   border: 'none',
-                  background: '#e2e8f0',
-                  color: '#334155',
+                  background: showEmojiPicker ? '#0d74e7' : '#e2e8f0',
+                  color: showEmojiPicker ? '#ffffff' : '#334155',
                   cursor: 'pointer',
                   display: 'grid',
                   placeItems: 'center',
                   flexShrink: 0,
+                  fontSize: '1.05rem',
                 }}
               >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="3" width="18" height="18" rx="4" ry="4" />
-                  <circle cx="8.5" cy="8.5" r="1.5" />
-                  <polyline points="21 15 16 10 5 21" />
-                </svg>
+                😊
               </button>
               <input
                 value={chatInput}
