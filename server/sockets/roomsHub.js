@@ -43,6 +43,7 @@ async function broadcastRooms(io) {
 const roomMusicStates = new Map();
 const roomMusicTimers = new Map();
 const roomLiveUsers = new Map(); // roomId -> Map<socketId, { userId, username, avatarUrl }>
+const recentJoinBroadcasts = new Map(); // `${roomId}:${userId}` -> timestamp
 
 function getLiveUsersList(roomId) {
   const key = String(roomId || '').trim();
@@ -507,67 +508,56 @@ function registerRoomsHub(io, app) {
         }
 
         if (uid && !doc.members.includes(uid)) {
-          doc.members.push(uid);
-          await doc.save();
+          HubRoom.updateOne({ roomId }, { $addToSet: { members: uid } }).catch(() => {});
         }
 
         socket.join(`hub_room:${roomId}`);
 
-        // Track live user in room
+        // Emit cached/DB music state immediately so song starts without waiting for chat history
+        const musicStatePromise = loadRoomMusicState(roomId);
+        if (roomMusicStates.has(String(roomId).trim())) {
+          socket.emit('room_music_state', { roomId, music: roomMusicStates.get(String(roomId).trim()) });
+        }
+
+        // Track live user in room BEFORE setting socket.id so we know if user was already in room
         const cleanRoomId = String(roomId).trim();
         if (!roomLiveUsers.has(cleanRoomId)) roomLiveUsers.set(cleanRoomId, new Map());
+        const roomMap = roomLiveUsers.get(cleanRoomId);
+        const targetUid = uid || socket.id;
+        const wasAlreadyInRoom = Array.from(roomMap.values()).some(
+          (u) => String(u.userId) === String(targetUid)
+        );
+
         let resolvedName = String(username || '').replace(/^@/, '').trim();
         let resolvedAvatar = String(avatarUrl || '').trim();
         if ((!resolvedName || !resolvedAvatar) && /^[a-fA-F0-9]{24}$/.test(uid)) {
-          try {
-            const uDoc = await User.findById(uid).select('username name avatarUrl').lean();
-            if (uDoc) {
-              if (!resolvedName) resolvedName = uDoc.username || uDoc.name || 'Member';
-              if (!resolvedAvatar && uDoc.avatarUrl) resolvedAvatar = uDoc.avatarUrl;
-            }
-          } catch {}
+          const cachedUser = userProfileCache.get(uid);
+          if (cachedUser && Date.now() - cachedUser.cachedAt < USER_CACHE_TTL_MS) {
+            if (!resolvedName) resolvedName = cachedUser.username || 'Member';
+            if (!resolvedAvatar) resolvedAvatar = cachedUser.avatarUrl || '';
+          } else {
+            try {
+              const uDoc = await User.findById(uid).select('username name avatarUrl').lean();
+              if (uDoc) {
+                if (!resolvedName) resolvedName = uDoc.username || uDoc.name || 'Member';
+                if (!resolvedAvatar && uDoc.avatarUrl) resolvedAvatar = uDoc.avatarUrl;
+                userProfileCache.set(uid, { username: resolvedName, avatarUrl: resolvedAvatar, cachedAt: Date.now() });
+              }
+            } catch {}
+          }
         }
-        roomLiveUsers.get(cleanRoomId).set(socket.id, {
+        roomMap.set(socket.id, {
           socketId: socket.id,
-          userId: uid || socket.id,
+          userId: targetUid,
           username: resolvedName || 'Member',
           avatarUrl: resolvedAvatar,
         });
-        const wasAlreadyInRoom = getLiveUsersList(cleanRoomId).filter(
-          (u) => String(u.userId) === String(uid || socket.id)
-        ).length > 0 && Array.from(roomLiveUsers.get(cleanRoomId).values()).filter(
-          (u) => String(u.userId) === String(uid || socket.id)
-        ).length > 1;
         emitRoomLiveUsers(io, cleanRoomId);
-        if (!wasAlreadyInRoom && resolvedName) {
-          const joinText = `@${resolvedName} joined the room`;
-          const sysDoc = await RoomMessage.create({
-            roomId: cleanRoomId,
-            senderId: uid || 'system',
-            senderName: resolvedName,
-            text: joinText,
-            isSystem: true,
-            systemType: 'join',
-          });
-          socket.to(`hub_room:${cleanRoomId}`).emit('room_message_received', {
-            roomId: cleanRoomId,
-            message: {
-              id: String(sysDoc._id),
-              roomId: cleanRoomId,
-              senderId: sysDoc.senderId,
-              senderName: sysDoc.senderName,
-              text: sysDoc.text,
-              isSystem: true,
-              systemType: 'join',
-              createdAt: sysDoc.createdAt,
-            },
-          });
-        }
 
         const limit = 20;
         const [docsDesc, musicState] = await Promise.all([
           RoomMessage.find({ roomId }).sort({ createdAt: -1, _id: -1 }).limit(limit + 1).lean(),
-          loadRoomMusicState(roomId),
+          musicStatePromise,
         ]);
         const hasMore = docsDesc.length > limit;
         const pageAsc = (hasMore ? docsDesc.slice(0, limit) : docsDesc).reverse();
@@ -576,6 +566,37 @@ function registerRoomsHub(io, app) {
 
         socket.emit('room_messages_history', { roomId, messages, hasMore, nextCursor });
         socket.emit('room_music_state', { roomId, music: musicState });
+
+        const joinKey = `${cleanRoomId}:${targetUid}`;
+        const lastJoinAt = recentJoinBroadcasts.get(joinKey) || 0;
+        if (!wasAlreadyInRoom && resolvedName && Date.now() - lastJoinAt > 15000) {
+          recentJoinBroadcasts.set(joinKey, Date.now());
+          const joinText = `@${resolvedName} joined the room`;
+          RoomMessage.create({
+            roomId: cleanRoomId,
+            senderId: uid || 'system',
+            senderName: resolvedName,
+            text: joinText,
+            isSystem: true,
+            systemType: 'join',
+          })
+            .then((sysDoc) => {
+              socket.to(`hub_room:${cleanRoomId}`).emit('room_message_received', {
+                roomId: cleanRoomId,
+                message: {
+                  id: String(sysDoc._id),
+                  roomId: cleanRoomId,
+                  senderId: sysDoc.senderId,
+                  senderName: sysDoc.senderName,
+                  text: sysDoc.text,
+                  isSystem: true,
+                  systemType: 'join',
+                  createdAt: sysDoc.createdAt,
+                },
+              });
+            })
+            .catch(() => {});
+        }
         broadcastRooms(io).catch(() => {});
       } catch (err) {
         socket.emit('rooms_hub_error', { message: err.message });

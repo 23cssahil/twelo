@@ -24,9 +24,9 @@ let notoEmojiCache = null;
 function playRoomNotifSound(type = 'message') {
   if (typeof window === 'undefined') return;
   try {
-    const src = type === 'reply' ? '/sounds/n-sound3.mp3' : '/sounds/n-sound2.mp3';
+    const src = type === 'reply' ? '/sounds/n-sound2.mp3' : '/sounds/n-sound3.mp3';
     const audio = new Audio(src);
-    audio.volume = 0.85;
+    audio.volume = 0.9;
     audio.play().catch(() => {});
   } catch {
     // ignore autoplay restrictions
@@ -400,6 +400,7 @@ const activeTypingLabel = useMemo(() => {
   const chatInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const swipeTouchRef = useRef({ x: 0, y: 0, msgId: '' });
+  const notifSwipeRef = useRef({ x: 0, y: 0 });
   const notifTimerRef = useRef(null);
 
   const rooms = useMemo(() => storeToList(store), [store]);
@@ -1036,15 +1037,6 @@ const activeTypingLabel = useMemo(() => {
     setStatusMsg('');
     setShowRoomMenu(false);
     setActiveRoomId(room.id);
-
-    if (socket?.connected) {
-      socket.emit('join_custom_room', {
-        roomId: room.id,
-        userId,
-        passcode: unlockInputs[room.id] || '',
-        room,
-      });
-    }
     onJoinRoom?.(room);
   };
 
@@ -1372,9 +1364,22 @@ const activeTypingLabel = useMemo(() => {
             </div>
           )}
 
-          {/* Top Pop-up Notification Banner for Reply / Tag */}
+          {/* Top Pop-up Notification Banner for Reply / Tag (Swipeable to dismiss) */}
           {roomNotif && (
             <div
+              onTouchStart={(e) => {
+                const t = e.touches?.[0];
+                if (t) notifSwipeRef.current = { x: t.clientX, y: t.clientY };
+              }}
+              onTouchEnd={(e) => {
+                const t = e.changedTouches?.[0];
+                if (!t) return;
+                const dx = Math.abs(t.clientX - notifSwipeRef.current.x);
+                const dy = t.clientY - notifSwipeRef.current.y;
+                if (dx > 40 || dy < -25) {
+                  setRoomNotif(null);
+                }
+              }}
               style={{
                 position: 'absolute',
                 top: 10,
@@ -1391,6 +1396,7 @@ const activeTypingLabel = useMemo(() => {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 10,
+                touchAction: 'pan-y',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
