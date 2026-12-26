@@ -317,6 +317,8 @@ async function serializeRoomMessagesWithAvatars(history = []) {
       senderAvatar: m.senderAvatar || avatarById[String(m.senderId)] || avatarByUsername[cleanName] || '',
       text: m.text || '',
       emojiUrl: m.emojiUrl || '',
+      replyTo: m.replyTo?.messageId ? m.replyTo : null,
+      mentions: Array.isArray(m.mentions) ? m.mentions : [],
       isSystem: Boolean(m.isSystem),
       systemType: m.systemType || '',
       createdAt: m.createdAt,
@@ -713,7 +715,7 @@ function registerRoomsHub(io, app) {
       removeSocketFromAllRooms(io, socket.id);
     });
 
-    socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, clientMsgId, text, emojiUrl } = {}) => {
+    socket.on('send_room_message', async ({ roomId, senderId, senderName, senderAvatar, clientMsgId, text, emojiUrl, replyTo } = {}) => {
       try {
         const cleanText = String(text || '').trim();
         const cleanEmojiUrl = String(emojiUrl || '').trim();
@@ -744,6 +746,19 @@ function registerRoomsHub(io, app) {
           }
         }
 
+        const cleanReply = replyTo && replyTo.messageId
+          ? {
+              messageId: String(replyTo.messageId || ''),
+              senderId: String(replyTo.senderId || ''),
+              senderName: String(replyTo.senderName || '').replace(/^@/, '').trim(),
+              text: String(replyTo.text || '').slice(0, 140),
+              emojiUrl: String(replyTo.emojiUrl || ''),
+            }
+          : undefined;
+
+        const mentionMatches = cleanText.match(/@([a-zA-Z0-9_.-]+)/g) || [];
+        const mentions = [...new Set(mentionMatches.map((m) => m.slice(1).toLowerCase()))];
+
         const msg = await RoomMessage.create({
           roomId,
           senderId: uid,
@@ -751,6 +766,8 @@ function registerRoomsHub(io, app) {
           senderAvatar: avatar,
           text: cleanText,
           emojiUrl: cleanEmojiUrl,
+          replyTo: cleanReply,
+          mentions,
         });
 
         io.to(`hub_room:${roomId}`).emit('room_message_received', {
@@ -764,6 +781,8 @@ function registerRoomsHub(io, app) {
             senderAvatar: msg.senderAvatar || '',
             text: msg.text || '',
             emojiUrl: msg.emojiUrl || '',
+            replyTo: cleanReply || null,
+            mentions,
             createdAt: msg.createdAt,
           },
         });

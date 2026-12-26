@@ -21,6 +21,18 @@ function stripYouTubeUrls(text = '') {
 const ytTitleCache = new Map();
 let notoEmojiCache = null;
 
+function playRoomNotifSound(type = 'message') {
+  if (typeof window === 'undefined') return;
+  try {
+    const src = type === 'reply' ? '/sounds/n-sound3.mp3' : '/sounds/n-sound2.mp3';
+    const audio = new Audio(src);
+    audio.volume = 0.85;
+    audio.play().catch(() => {});
+  } catch {
+    // ignore autoplay restrictions
+  }
+}
+
 async function fetchNotoAnimatedEmojis() {
   if (notoEmojiCache) return notoEmojiCache;
   try {
@@ -323,6 +335,8 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom, 
   const [notoEmojis, setNotoEmojis] = useState(() => notoEmojiCache || []);
   const [emojiSearch, setEmojiSearch] = useState('');
   const [loadingEmojis, setLoadingEmojis] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [roomNotif, setRoomNotif] = useState(null);
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
   const [musicByRoom, setMusicByRoom] = useState({});
   const [isMusicSparkling, setIsMusicSparkling] = useState(false);
@@ -383,7 +397,10 @@ const activeTypingLabel = useMemo(() => {
   const [statusMsg, setStatusMsg] = useState('');
 
   const chatEndRef = useRef(null);
+  const chatInputRef = useRef(null);
   const fileInputRef = useRef(null);
+  const swipeTouchRef = useRef({ x: 0, y: 0, msgId: '' });
+  const notifTimerRef = useRef(null);
 
   const rooms = useMemo(() => storeToList(store), [store]);
   const hostedRoomId = userId ? store.byHost[userId] : '';
@@ -519,6 +536,33 @@ const activeTypingLabel = useMemo(() => {
 
         return { ...prev, [roomId]: [...current, message] };
       });
+
+      const isIncoming = !message.isSystem && String(message.senderId) !== String(userId);
+      if (isIncoming && String(roomId) === String(activeRoomId)) {
+        const myCleanName = String(userName || '').replace(/^@/, '').trim().toLowerCase();
+        const isReplyToMe =
+          Boolean(message.replyTo?.senderId && String(message.replyTo.senderId) === String(userId)) ||
+          Boolean(myCleanName && message.replyTo?.senderName && String(message.replyTo.senderName).toLowerCase() === myCleanName);
+        const mentionsList = Array.isArray(message.mentions) ? message.mentions : [];
+        const isTaggedMe =
+          Boolean(myCleanName && mentionsList.includes(myCleanName)) ||
+          Boolean(myCleanName && String(message.text || '').toLowerCase().includes(`@${myCleanName}`));
+
+        if (isReplyToMe || isTaggedMe) {
+          playRoomNotifSound('reply');
+          setRoomNotif({
+            id: message.id,
+            senderName: message.senderName || 'Member',
+            senderAvatar: message.senderAvatar || '',
+            type: isReplyToMe ? 'reply' : 'tag',
+            text: message.emojiUrl ? 'Sent an animated emoji' : (message.text || ''),
+          });
+          if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
+          notifTimerRef.current = setTimeout(() => setRoomNotif(null), 4500);
+        } else {
+          playRoomNotifSound('message');
+        }
+      }
     };
 
     const handleRoomClosed = ({ roomId } = {}) => {
@@ -1004,12 +1048,32 @@ const activeTypingLabel = useMemo(() => {
     onJoinRoom?.(room);
   };
 
+  const triggerReplyToMessage = (msg, insertMention = false) => {
+    if (!msg || msg.isSystem) return;
+    const targetName = String(msg.senderName || 'Member').replace(/^@/, '').trim();
+    setReplyingTo({
+      messageId: String(msg.id || msg._id || ''),
+      senderId: String(msg.senderId || ''),
+      senderName: targetName,
+      text: msg.emojiUrl ? 'Animated emoji' : String(msg.text || '').slice(0, 120),
+      emojiUrl: msg.emojiUrl || '',
+    });
+    if (insertMention && targetName) {
+      setChatInput((prev) => {
+        const prefix = `@${targetName} `;
+        return prev.startsWith(prefix) ? prev : `${prefix}${prev}`;
+      });
+    }
+    setTimeout(() => chatInputRef.current?.focus(), 40);
+  };
+
   const handleSendMessage = (e) => {
     e.preventDefault();
     if (!activeRoom || !userId) return;
     const cleanText = chatInput.trim();
     if (!cleanText) return;
 
+    const currentReply = replyingTo;
     const clientMsgId = `cm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const localMsg = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -1019,6 +1083,7 @@ const activeTypingLabel = useMemo(() => {
       senderName: userName,
       senderAvatar: userAvatar,
       text: cleanText,
+      replyTo: currentReply || null,
       createdAt: new Date().toISOString(),
     };
 
@@ -1035,10 +1100,12 @@ const activeTypingLabel = useMemo(() => {
         senderName: userName,
         senderAvatar: userAvatar,
         text: cleanText,
+        replyTo: currentReply || undefined,
       });
     
     socket.emit('room_stop_typing', { roomId: activeRoomId, userId });}
     setChatInput('');
+    setReplyingTo(null);
   };
 
   const handleAddChatSongToQueue = (msg, videoId, playNow = false) => {
@@ -1080,6 +1147,7 @@ const activeTypingLabel = useMemo(() => {
 
   const handleSendAnimatedEmoji = (emojiUrl) => {
     if (!activeRoom || !userId || !emojiUrl) return;
+    const currentReply = replyingTo;
     const clientMsgId = `cm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const localMsg = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -1090,6 +1158,7 @@ const activeTypingLabel = useMemo(() => {
       senderAvatar: userAvatar,
       text: '',
       emojiUrl,
+      replyTo: currentReply || null,
       createdAt: new Date().toISOString(),
     };
     setMessagesByRoom((prev) => ({
@@ -1105,8 +1174,10 @@ const activeTypingLabel = useMemo(() => {
         senderAvatar: userAvatar,
         text: '',
         emojiUrl,
+        replyTo: currentReply || undefined,
       });
     }
+    setReplyingTo(null);
     setShowEmojiPicker(false);
   };
 
@@ -1298,6 +1369,69 @@ const activeTypingLabel = useMemo(() => {
                   {sp.symbol}
                 </span>
               ))}
+            </div>
+          )}
+
+          {/* Top Pop-up Notification Banner for Reply / Tag */}
+          {roomNotif && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 10,
+                left: 12,
+                right: 12,
+                zIndex: 45,
+                background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)',
+                color: '#ffffff',
+                borderRadius: 14,
+                padding: '10px 12px',
+                boxShadow: '0 10px 28px rgba(15,23,42,0.28)',
+                border: '1px solid rgba(236, 72, 153, 0.45)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    background: 'linear-gradient(135deg, #ec4899, #7c3aed)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    fontSize: '0.75rem',
+                    fontWeight: 800,
+                    flexShrink: 0,
+                  }}
+                >
+                  {roomNotif.senderAvatar ? (
+                    <img src={roomNotif.senderAvatar} alt={roomNotif.senderName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    String(roomNotif.senderName || 'M').slice(0, 2).toUpperCase()
+                  )}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#f9a8d4' }}>
+                    @{roomNotif.senderName} {roomNotif.type === 'reply' ? 'replied to your message' : 'tagged you'}
+                  </div>
+                  {roomNotif.text && (
+                    <div style={{ fontSize: '0.74rem', color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {roomNotif.text}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRoomNotif(null)}
+                style={{ border: 'none', background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderRadius: '50%', width: 24, height: 24, cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, flexShrink: 0 }}
+              >
+                ✕
+              </button>
             </div>
           )}
 
@@ -2028,6 +2162,19 @@ const activeTypingLabel = useMemo(() => {
                 return (
                   <div
                     key={msg.id}
+                    onTouchStart={(e) => {
+                      const t = e.touches?.[0];
+                      if (t) swipeTouchRef.current = { x: t.clientX, y: t.clientY, msgId: String(msg.id) };
+                    }}
+                    onTouchEnd={(e) => {
+                      const t = e.changedTouches?.[0];
+                      if (!t || swipeTouchRef.current.msgId !== String(msg.id)) return;
+                      const dx = t.clientX - swipeTouchRef.current.x;
+                      const dy = Math.abs(t.clientY - swipeTouchRef.current.y);
+                      if (Math.abs(dx) > 45 && dy < 40) {
+                        triggerReplyToMessage(msg, false);
+                      }
+                    }}
                     style={{
                       display: 'flex',
                       flexDirection: mine ? 'row-reverse' : 'row',
@@ -2089,8 +2236,41 @@ const activeTypingLabel = useMemo(() => {
                       }}
                     >
                       {!mine && (
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', paddingLeft: 4, fontWeight: 600 }}>
+                        <button
+                          type="button"
+                          onClick={() => triggerReplyToMessage(msg, true)}
+                          title="Tap to reply"
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            padding: '0 4px',
+                            fontSize: '0.72rem',
+                            color: '#0d74e7',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
                           @{msg.senderName}
+                        </button>
+                      )}
+                      {msg.replyTo && msg.replyTo.messageId && (
+                        <div
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: 10,
+                            background: mine ? 'rgba(13,116,231,0.1)' : '#f1f5f9',
+                            borderLeft: '3px solid #ec4899',
+                            fontSize: '0.74rem',
+                            color: '#475569',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <strong style={{ color: '#0f172a' }}>@{msg.replyTo.senderName}:</strong>{' '}
+                          {msg.replyTo.text || (msg.replyTo.emojiUrl ? 'Animated emoji' : '')}
                         </div>
                       )}
                       {msg.emojiUrl ? (
@@ -2219,6 +2399,37 @@ const activeTypingLabel = useMemo(() => {
           }}
         >
           <span>{activeTypingLabel.replace(/\btyping(?:…|...)?$/i, 'typing…')}</span>
+        </div>
+      )}
+      {replyingTo && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '6px 14px',
+            background: '#eff6ff',
+            borderTop: '1px solid #bfdbfe',
+            borderLeft: '4px solid #0d74e7',
+            fontSize: '0.78rem',
+          }}
+        >
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontWeight: 700, color: '#1d4ed8' }}>
+              Replying to @{replyingTo.senderName}
+            </div>
+            <div style={{ color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {replyingTo.text || 'Animated emoji'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyingTo(null)}
+            style={{ border: 'none', background: '#dbeafe', color: '#1e40af', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', fontWeight: 700, flexShrink: 0 }}
+          >
+            ✕
+          </button>
         </div>
       )}
       <form
@@ -2373,6 +2584,7 @@ const activeTypingLabel = useMemo(() => {
                 😊
               </button>
               <input
+                ref={chatInputRef}
                 value={chatInput}
                 onChange={(e) => { const v = e.target.value; setChatInput(v); emitRoomTyping(Boolean(v.trim())); }}
                 onBlur={() => emitRoomTyping(false)}
