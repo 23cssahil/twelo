@@ -291,6 +291,12 @@ export default function RoomsHub({ currentUser, socket, onBackHome, onJoinRoom, 
   const [nextCursorByRoom, setNextCursorByRoom] = useState({});
   const [loadingMoreMsgs, setLoadingMoreMsgs] = useState(false);
   const [liveUsersByRoom, setLiveUsersByRoom] = useState({});
+  const [totalRoomHubLive, setTotalRoomHubLive] = useState(0);
+  const [menuView, setMenuView] = useState('main');
+  const [showDmInbox, setShowDmInbox] = useState(false);
+  const [activeDmUser, setActiveDmUser] = useState(null);
+  const [dmByUserId, setDmByUserId] = useState({});
+  const [dmInput, setDmInput] = useState('');
   const [typingUsersByRoom, setTypingUsersByRoom] = useState({});
   const [musicByRoom, setMusicByRoom] = useState({});
   const [isMusicSparkling, setIsMusicSparkling] = useState(false);
@@ -565,6 +571,61 @@ const activeTypingLabel = useMemo(() => {
       }));
     };
 
+    const handleRoomHubTotalLive = (payload = {}) => {
+      setTotalRoomHubLive(Math.max(0, Number(payload?.totalLive) || 0));
+    };
+
+    const handleRoomSystemEvent = (payload = {}) => {
+      const roomKey = String(payload.roomId || '').trim();
+      if (!roomKey || !payload.text) return;
+      const sysMsg = {
+        id: `sys_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        roomId: roomKey,
+        isSystem: true,
+        systemType: payload.type === 'leave' ? 'leave' : 'join',
+        text: payload.text,
+        createdAt: payload.createdAt || new Date().toISOString(),
+      };
+      setMessagesByRoom((prev) => ({
+        ...prev,
+        [roomKey]: [...(prev[roomKey] || []), sysMsg],
+      }));
+    };
+
+    const handleRoomDmReceived = (dm = {}) => {
+      const fromId = String(dm.fromUserId || '').trim();
+      const toId = String(dm.toUserId || '').trim();
+      if (!fromId || !toId || !dm.text) return;
+      const isFromMe = fromId === String(userId);
+      const peerId = isFromMe ? toId : fromId;
+      setDmByUserId((prev) => {
+        const existing = prev[peerId] || {
+          user: {
+            userId: peerId,
+            username: isFromMe ? (prev[peerId]?.user?.username || 'Member') : (dm.fromUsername || 'Member'),
+            avatarUrl: isFromMe ? (prev[peerId]?.user?.avatarUrl || '') : (dm.fromAvatar || ''),
+          },
+          messages: [],
+          unread: 0,
+        };
+        if (existing.messages.some((m) => m.id === dm.id)) return prev;
+        const shouldIncUnread = !isFromMe && (!showDmInbox || String(activeDmUser?.userId) !== peerId);
+        return {
+          ...prev,
+          [peerId]: {
+            ...existing,
+            user: {
+              userId: peerId,
+              username: isFromMe ? existing.user.username : (dm.fromUsername || existing.user.username),
+              avatarUrl: isFromMe ? existing.user.avatarUrl : (dm.fromAvatar || existing.user.avatarUrl),
+            },
+            messages: [...existing.messages, dm],
+            unread: shouldIncUnread ? (existing.unread || 0) + 1 : existing.unread || 0,
+          },
+        };
+      });
+    };
+
     socket.on('live_rooms_update', handleLiveRooms);
     socket.on('room_messages_history', handleHistory);
     socket.on('room_message_received', handleMessageReceived);
@@ -574,9 +635,13 @@ const activeTypingLabel = useMemo(() => {
     socket.on('room_stop_typing', handleRoomStopTyping);
     socket.on('room_music_state', handleRoomMusicState);
     socket.on('room_live_users', handleRoomLiveUsers);
+    socket.on('roomshub_total_live', handleRoomHubTotalLive);
+    socket.on('room_system_event', handleRoomSystemEvent);
+    socket.on('room_dm_received', handleRoomDmReceived);
 
     if (socket.connected) {
       socket.emit('get_live_rooms', { userId });
+      socket.emit('get_roomshub_total_live');
     }
 
     return () => {
@@ -589,6 +654,9 @@ const activeTypingLabel = useMemo(() => {
       socket.off('room_stop_typing', handleRoomStopTyping);
       socket.off('room_music_state', handleRoomMusicState);
       socket.off('room_live_users', handleRoomLiveUsers);
+      socket.off('roomshub_total_live', handleRoomHubTotalLive);
+      socket.off('room_system_event', handleRoomSystemEvent);
+      socket.off('room_dm_received', handleRoomDmReceived);
       Object.values(roomTypingTimersRef.current).forEach((t) => clearTimeout(t));
       roomTypingTimersRef.current = {};
     };
@@ -631,7 +699,7 @@ const activeTypingLabel = useMemo(() => {
 
     const loadHistory = async () => {
       try {
-        const res = await fetch(`/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages?limit=30`);
+        const res = await fetch(`/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages?limit=20`);
         if (!res.ok) return;
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.messages || []);
@@ -965,7 +1033,7 @@ const activeTypingLabel = useMemo(() => {
     setLoadingMoreMsgs(true);
     try {
       const res = await fetch(
-        `/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages?limit=30&before=${encodeURIComponent(cursor)}`
+        `/api/rooms-hub/${encodeURIComponent(activeRoomId)}/messages?limit=20&before=${encodeURIComponent(cursor)}`
       );
       if (!res.ok) return;
       const data = await res.json();
@@ -994,10 +1062,38 @@ const activeTypingLabel = useMemo(() => {
 
   if (activeRoom) {
     const owner = isOwner(activeRoom);
-    const initials = (activeRoom.hostName || activeRoom.title || 'R').slice(0, 2).toUpperCase();
-    const liveRoomInfo = liveUsersByRoom[String(activeRoomId)] || { count: activeRoom.membersCount || 1, users: [] };
+    const liveRoomInfo = liveUsersByRoom[String(activeRoomId)] || { count: 1, users: [] };
     const liveUsersList = liveRoomInfo.users || [];
-    const liveUsersCount = Math.max(liveUsersList.length, Number(liveRoomInfo.count) || 1);
+    const liveUsersCount = Math.max(1, liveUsersList.length || Number(liveRoomInfo.count) || 1);
+    const totalDmUnread = Object.values(dmByUserId).reduce((acc, item) => acc + (Number(item?.unread) || 0), 0);
+    const openDmWithUser = (targetUser) => {
+      if (!targetUser?.userId) return;
+      const pid = String(targetUser.userId);
+      setDmByUserId((prev) => ({
+        ...prev,
+        [pid]: {
+          user: targetUser,
+          messages: prev[pid]?.messages || [],
+          unread: 0,
+        },
+      }));
+      setActiveDmUser(targetUser);
+      setShowDmInbox(true);
+      setShowRoomMenu(false);
+    };
+    const handleSendDm = (e) => {
+      e.preventDefault();
+      if (!activeDmUser?.userId || !dmInput.trim() || !socket?.connected) return;
+      socket.emit('room_dm_send', {
+        roomId: activeRoomId,
+        toUserId: activeDmUser.userId,
+        fromUserId: userId,
+        fromUsername: userName,
+        fromAvatar: userAvatar,
+        text: dmInput.trim(),
+      });
+      setDmInput('');
+    };
     const isRoomHost = Boolean(
       owner ||
       isOwner(activeRoom) ||
@@ -1128,22 +1224,57 @@ const activeTypingLabel = useMemo(() => {
                 ←
               </button>
 
-              <div
+              <button
+                type="button"
+                title="Personal Messages"
+                aria-label="Personal Messages"
+                onClick={() => {
+                  setShowDmInbox((prev) => !prev);
+                  setShowRoomMenu(false);
+                }}
                 style={{
-                  width: 42,
-                  height: 42,
+                  position: 'relative',
+                  width: 40,
+                  height: 40,
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #0d74e7, #2563eb)',
+                  background: showDmInbox
+                    ? 'linear-gradient(135deg, #7c3aed, #ec4899)'
+                    : 'linear-gradient(135deg, #0d74e7, #2563eb)',
                   color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.9rem',
+                  border: 'none',
+                  cursor: 'pointer',
                   display: 'grid',
                   placeItems: 'center',
                   flexShrink: 0,
+                  boxShadow: '0 3px 10px rgba(13,116,231,0.28)',
                 }}
               >
-                {initials}
-              </div>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                {totalDmUnread > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: -3,
+                      right: -3,
+                      minWidth: 17,
+                      height: 17,
+                      padding: '0 4px',
+                      borderRadius: 999,
+                      background: '#ef4444',
+                      color: '#ffffff',
+                      fontSize: '0.65rem',
+                      fontWeight: 800,
+                      display: 'grid',
+                      placeItems: 'center',
+                      border: '2px solid #ffffff',
+                    }}
+                  >
+                    {totalDmUnread}
+                  </span>
+                )}
+              </button>
 
               <div style={{ minWidth: 0 }}>
                 <div
@@ -1186,9 +1317,14 @@ const activeTypingLabel = useMemo(() => {
               </button>
               <button
                 type="button"
-                title="Room menu & live users"
+                title="Room menu"
                 aria-label="Room menu"
-                onClick={() => setShowRoomMenu((prev) => !prev)}
+                onClick={() => {
+                  setShowRoomMenu((prev) => {
+                    if (!prev) setMenuView('main');
+                    return !prev;
+                  });
+                }}
                 style={{
                   width: 36,
                   height: 36,
@@ -1234,96 +1370,374 @@ const activeTypingLabel = useMemo(() => {
                 padding: 10,
                 display: 'grid',
                 gap: 6,
-                width: 245,
+                width: 260,
                 maxWidth: 'calc(100vw - 28px)',
               }}
             >
-              <div style={{ padding: '6px 8px', borderBottom: '1px solid #f1f5f9' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>Total Live Users</span>
-                  <span style={{ padding: '2px 8px', borderRadius: 999, background: '#dcfce7', color: '#15803d', fontSize: '0.72rem' }}>
-                    {liveUsersCount} Online
-                  </span>
-                </div>
-                <div style={{ marginTop: 8, maxHeight: 150, overflowY: 'auto', display: 'grid', gap: 6 }}>
-                  {liveUsersList.length === 0 ? (
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Loading live users...</div>
-                  ) : (
-                    liveUsersList.map((u) => {
-                      const uInit = String(u.username || 'M').replace(/^@/, '').slice(0, 2).toUpperCase();
-                      return (
-                        <div key={u.userId} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: '50%',
-                              overflow: 'hidden',
-                              background: 'linear-gradient(135deg, #0d74e7, #ec4899)',
-                              color: '#ffffff',
-                              display: 'grid',
-                              placeItems: 'center',
-                              fontSize: '0.65rem',
-                              fontWeight: 700,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {u.avatarUrl ? (
-                              <img src={u.avatarUrl} alt={u.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            ) : (
-                              uInit
+              {menuView === 'users' ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6, borderBottom: '1px solid #f1f5f9' }}>
+                    <button
+                      type="button"
+                      onClick={() => setMenuView('main')}
+                      style={{ border: 'none', background: '#f1f5f9', color: '#0f172a', borderRadius: 8, padding: '4px 10px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      ← Back
+                    </button>
+                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#15803d' }}>
+                      {liveUsersCount} in Room
+                    </span>
+                  </div>
+                  <div style={{ maxHeight: 220, overflowY: 'auto', display: 'grid', gap: 8, paddingTop: 4 }}>
+                    {liveUsersList.length === 0 ? (
+                      <div style={{ fontSize: '0.76rem', color: '#64748b', padding: 6 }}>No live users found.</div>
+                    ) : (
+                      liveUsersList.map((u) => {
+                        const uInit = String(u.username || 'M').replace(/^@/, '').slice(0, 2).toUpperCase();
+                        const isSelf = String(u.userId) === String(userId);
+                        return (
+                          <div key={u.userId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                              <div
+                                style={{
+                                  width: 28,
+                                  height: 28,
+                                  borderRadius: '50%',
+                                  overflow: 'hidden',
+                                  background: 'linear-gradient(135deg, #0d74e7, #ec4899)',
+                                  color: '#ffffff',
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {u.avatarUrl ? (
+                                  <img src={u.avatarUrl} alt={u.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                ) : (
+                                  uInit
+                                )}
+                              </div>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                @{u.username} {isSelf ? '(You)' : ''}
+                              </span>
+                            </div>
+                            {!isSelf && (
+                              <button
+                                type="button"
+                                onClick={() => openDmWithUser(u)}
+                                style={{
+                                  padding: '4px 9px',
+                                  borderRadius: 999,
+                                  border: 'none',
+                                  background: 'linear-gradient(135deg, #0d74e7, #2563eb)',
+                                  color: '#ffffff',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                Message
+                              </button>
                             )}
                           </div>
-                          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            @{u.username}
-                          </span>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  handleShareRoom(activeRoom);
-                  setShowRoomMenu(false);
-                }}
-                style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#0f172a' }}
-              >
-                Share Invite ({activeRoom.inviteCode})
-              </button>
-              {owner && (
+                        );
+                      })
+                    )}
+                  </div>
+                </>
+              ) : menuView === 'rooms' ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6, borderBottom: '1px solid #f1f5f9' }}>
+                    <button
+                      type="button"
+                      onClick={() => setMenuView('main')}
+                      style={{ border: 'none', background: '#f1f5f9', color: '#0f172a', borderRadius: 8, padding: '4px 10px', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      ← Back
+                    </button>
+                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#0f172a' }}>
+                      Room List ({rooms.length})
+                    </span>
+                  </div>
+                  <div style={{ maxHeight: 220, overflowY: 'auto', display: 'grid', gap: 6, paddingTop: 4 }}>
+                    {rooms.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          setShowRoomMenu(false);
+                          setMenuView('main');
+                          if (String(r.id) !== String(activeRoomId)) {
+                            handleJoin(r);
+                          }
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          border: String(r.id) === String(activeRoomId) ? '1px solid #0d74e7' : '1px solid #e2e8f0',
+                          background: String(r.id) === String(activeRoomId) ? '#eff6ff' : '#f8fafc',
+                          color: '#0f172a',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 6,
+                        }}
+                      >
+                        <span style={{ fontWeight: 700, fontSize: '0.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {r.title}
+                        </span>
+                        <span style={{ fontSize: '0.68rem', color: '#64748b', flexShrink: 0 }}>
+                          {r.locked ? '🔒' : '🟢'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
                 <>
                   <button
                     type="button"
+                    onClick={() => setMenuView('users')}
+                    style={{
+                      textAlign: 'left',
+                      padding: '9px 12px',
+                      border: 'none',
+                      background: '#f8fafc',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      color: '#0f172a',
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <span>👥 Users in Room</span>
+                    <span style={{ padding: '2px 8px', borderRadius: 999, background: '#dcfce7', color: '#15803d', fontSize: '0.72rem' }}>
+                      {liveUsersCount}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMenuView('rooms')}
+                    style={{
+                      textAlign: 'left',
+                      padding: '9px 12px',
+                      border: 'none',
+                      background: '#f8fafc',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      color: '#0f172a',
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <span>🏠 Room List</span>
+                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>{rooms.length} ›</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
-                      handleToggleLock(activeRoom);
+                      handleShareRoom(activeRoom);
                       setShowRoomMenu(false);
                     }}
                     style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#0f172a' }}
                   >
-                    {activeRoom.locked ? 'Unlock Room' : 'Lock Room'}
+                    Share Invite ({activeRoom.inviteCode})
                   </button>
+                  {owner && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleToggleLock(activeRoom);
+                          setShowRoomMenu(false);
+                        }}
+                        style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#0f172a' }}
+                      >
+                        {activeRoom.locked ? 'Unlock Room' : 'Lock Room'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCloseRoom(activeRoom)}
+                        style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#dc2626', fontWeight: 600 }}
+                      >
+                        Close Room
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
-                    onClick={() => handleCloseRoom(activeRoom)}
-                    style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#dc2626', fontWeight: 600 }}
+                    onClick={() => {
+                      setActiveRoomId('');
+                      setShowRoomMenu(false);
+                    }}
+                    style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#475569' }}
                   >
-                    Close Room
+                    Leave Room
                   </button>
                 </>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveRoomId('');
-                  setShowRoomMenu(false);
-                }}
-                style={{ textAlign: 'left', padding: '8px 12px', border: 'none', background: 'transparent', borderRadius: 8, cursor: 'pointer', color: '#475569' }}
-              >
-                Leave Room
-              </button>
+            </div>
+          )}
+
+          {showDmInbox && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 62,
+                left: 12,
+                zIndex: 35,
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: 16,
+                boxShadow: '0 14px 36px rgba(15,23,42,0.2)',
+                width: 300,
+                maxWidth: 'calc(100vw - 24px)',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                maxHeight: 380,
+              }}
+            >
+              {activeDmUser ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid #f1f5f9', background: '#f8fafc' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveDmUser(null)}
+                        style={{ border: 'none', background: '#e2e8f0', color: '#0f172a', borderRadius: 8, padding: '3px 8px', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        ←
+                      </button>
+                      <span style={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        @{activeDmUser.username}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowDmInbox(false)}
+                      style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer', fontWeight: 700 }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div style={{ flex: 1, overflowY: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 6, minHeight: 160, maxHeight: 240 }}>
+                    {(dmByUserId[String(activeDmUser.userId)]?.messages || []).length === 0 ? (
+                      <div style={{ fontSize: '0.76rem', color: '#64748b', textAlign: 'center', marginTop: 24 }}>
+                        Say hi to @{activeDmUser.username}!
+                      </div>
+                    ) : (
+                      (dmByUserId[String(activeDmUser.userId)]?.messages || []).map((dm) => {
+                        const isMine = String(dm.fromUserId) === String(userId);
+                        return (
+                          <div
+                            key={dm.id}
+                            style={{
+                              alignSelf: isMine ? 'flex-end' : 'flex-start',
+                              maxWidth: '82%',
+                              padding: '7px 11px',
+                              borderRadius: isMine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
+                              background: isMine ? '#0d74e7' : '#f1f5f9',
+                              color: isMine ? '#ffffff' : '#0f172a',
+                              fontSize: '0.82rem',
+                              wordBreak: 'break-word',
+                            }}
+                          >
+                            {dm.text}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                  <form onSubmit={handleSendDm} style={{ display: 'flex', gap: 6, padding: 8, borderTop: '1px solid #f1f5f9' }}>
+                    <input
+                      value={dmInput}
+                      onChange={(e) => setDmInput(e.target.value)}
+                      placeholder={`Message @${activeDmUser.username}...`}
+                      style={{ flex: 1, minWidth: 0, padding: '7px 10px', borderRadius: 999, border: '1px solid #cbd5e1', fontSize: '0.8rem', outline: 'none' }}
+                    />
+                    <button
+                      type="submit"
+                      style={{ padding: '7px 12px', borderRadius: 999, border: 'none', background: '#0d74e7', color: '#ffffff', fontWeight: 700, fontSize: '0.76rem', cursor: 'pointer' }}
+                    >
+                      Send
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid #f1f5f9', background: '#f8fafc' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.84rem', color: '#0f172a' }}>Personal Messages</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDmInbox(false)}
+                      style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer', fontWeight: 700 }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div style={{ overflowY: 'auto', padding: 8, display: 'grid', gap: 6, maxHeight: 280 }}>
+                    {Object.values(dmByUserId).length === 0 ? (
+                      <div style={{ fontSize: '0.76rem', color: '#64748b', textAlign: 'center', padding: 16 }}>
+                        Koi personal message nahi hai. ☰ → Users in Room se kisi ko bhi message karo.
+                      </div>
+                    ) : (
+                      Object.values(dmByUserId).map((conv) => {
+                        const last = conv.messages[conv.messages.length - 1];
+                        const uInit = String(conv.user?.username || 'M').replace(/^@/, '').slice(0, 2).toUpperCase();
+                        return (
+                          <button
+                            key={conv.user?.userId}
+                            type="button"
+                            onClick={() => openDmWithUser(conv.user)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '7px 8px',
+                              borderRadius: 10,
+                              border: '1px solid #f1f5f9',
+                              background: '#ffffff',
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                            }}
+                          >
+                            <div style={{ width: 32, height: 32, borderRadius: '50%', overflow: 'hidden', background: 'linear-gradient(135deg, #0d74e7, #ec4899)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: '0.7rem', fontWeight: 700, flexShrink: 0 }}>
+                              {conv.user?.avatarUrl ? (
+                                <img src={conv.user.avatarUrl} alt={conv.user.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              ) : (
+                                uInit
+                              )}
+                            </div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#0f172a' }}>@{conv.user?.username}</div>
+                              <div style={{ fontSize: '0.72rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {last?.text || 'Tap to chat'}
+                              </div>
+                            </div>
+                            {conv.unread > 0 && (
+                              <span style={{ padding: '2px 7px', borderRadius: 999, background: '#ef4444', color: '#fff', fontSize: '0.68rem', fontWeight: 700 }}>
+                                {conv.unread}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -1355,25 +1769,10 @@ const activeTypingLabel = useMemo(() => {
               transition: 'background 0.4s ease',
             }}
           >
-            {hasMoreByRoom[activeRoomId] && (
-              <button
-                type="button"
-                onClick={loadOlderMessages}
-                disabled={loadingMoreMsgs}
-                style={{
-                  alignSelf: 'center',
-                  padding: '5px 12px',
-                  borderRadius: 999,
-                  border: '1px solid #e2e8f0',
-                  background: '#f8fafc',
-                  color: '#475569',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  cursor: loadingMoreMsgs ? 'default' : 'pointer',
-                }}
-              >
-                {loadingMoreMsgs ? 'Loading older...' : '↑ Load older messages'}
-              </button>
+            {loadingMoreMsgs && (
+              <div style={{ alignSelf: 'center', fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
+                Loading older messages...
+              </div>
             )}
             {statusMsg && (
               <div
@@ -1397,6 +1796,25 @@ const activeTypingLabel = useMemo(() => {
               </div>
             ) : (
               dedupedActiveMessages.map((msg) => {
+                if (msg.isSystem) {
+                  const isLeave = msg.systemType === 'leave';
+                  return (
+                    <div
+                      key={msg.id}
+                      style={{
+                        alignSelf: 'center',
+                        padding: '4px 12px',
+                        borderRadius: 999,
+                        background: isLeave ? '#fee2e2' : '#dcfce7',
+                        color: isLeave ? '#dc2626' : '#16a34a',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {msg.text}
+                    </div>
+                  );
+                }
                 const mine = String(msg.senderId) === userId;
                 const timeStr = formatTime(msg.createdAt);
                 const avatarSrc = msg.senderAvatar || (mine ? userAvatar : '');
@@ -1714,8 +2132,11 @@ const activeTypingLabel = useMemo(() => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div>
             <h2 style={{ margin: 0, fontSize: '1.35rem' }}>RoomHubs</h2>
-            <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-              {userId ? `Logged in as ${userName} (ID: ${userId})` : 'No active User ID'}
+            <div style={{ fontSize: '0.82rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span>{userId ? `Logged in as ${userName} (ID: ${userId})` : 'No active User ID'}</span>
+              <span style={{ padding: '2px 8px', borderRadius: 999, background: 'rgba(34,197,94,0.2)', color: '#86efac', fontWeight: 700, fontSize: '0.74rem' }}>
+                🟢 {totalRoomHubLive} Live in RoomHubs
+              </span>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

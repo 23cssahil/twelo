@@ -60,6 +60,17 @@ function getLiveUsersList(roomId) {
   return Array.from(byUser.values());
 }
 
+function getTotalRoomHubLiveCount() {
+  const uniqueUsers = new Set();
+  for (const map of roomLiveUsers.values()) {
+    for (const u of map.values()) {
+      const uid = String(u.userId || u.socketId || '').trim();
+      if (uid) uniqueUsers.add(uid);
+    }
+  }
+  return uniqueUsers.size;
+}
+
 function emitRoomLiveUsers(io, roomId) {
   const key = String(roomId || '').trim();
   if (!key) return;
@@ -69,14 +80,28 @@ function emitRoomLiveUsers(io, roomId) {
     count: users.length,
     users,
   });
+  io.emit('roomshub_total_live', { totalLive: getTotalRoomHubLiveCount() });
 }
 
 function removeSocketFromAllRooms(io, socketId) {
   for (const [roomId, map] of roomLiveUsers.entries()) {
     if (map.has(socketId)) {
+      const removedUser = map.get(socketId);
       map.delete(socketId);
       if (map.size === 0) roomLiveUsers.delete(roomId);
       emitRoomLiveUsers(io, roomId);
+      const stillInRoom = getLiveUsersList(roomId).some(
+        (u) => String(u.userId) === String(removedUser?.userId)
+      );
+      if (!stillInRoom && removedUser?.username) {
+        io.to(`hub_room:${roomId}`).emit('room_system_event', {
+          roomId,
+          type: 'leave',
+          username: removedUser.username,
+          text: `@${removedUser.username} left the room`,
+          createdAt: new Date().toISOString(),
+        });
+      }
     }
   }
 }
@@ -269,7 +294,7 @@ function registerRoomsHub(io, app) {
         const roomId = String(req.params.roomId || '').trim();
         if (!roomId) return res.json({ messages: [], hasMore: false, nextCursor: null });
 
-        const limit = Math.min(60, Math.max(10, Number(req.query.limit) || 30));
+        const limit = Math.min(60, Math.max(5, Number(req.query.limit) || 20));
         const before = req.query.before ? String(req.query.before).trim() : '';
 
         const query = { roomId };
@@ -469,9 +494,23 @@ function registerRoomsHub(io, app) {
           username: resolvedName || 'Member',
           avatarUrl: resolvedAvatar,
         });
+        const wasAlreadyInRoom = getLiveUsersList(cleanRoomId).filter(
+          (u) => String(u.userId) === String(uid || socket.id)
+        ).length > 0 && Array.from(roomLiveUsers.get(cleanRoomId).values()).filter(
+          (u) => String(u.userId) === String(uid || socket.id)
+        ).length > 1;
         emitRoomLiveUsers(io, cleanRoomId);
+        if (!wasAlreadyInRoom && resolvedName) {
+          io.to(`hub_room:${cleanRoomId}`).emit('room_system_event', {
+            roomId: cleanRoomId,
+            type: 'join',
+            username: resolvedName,
+            text: `@${resolvedName} joined the room`,
+            createdAt: new Date().toISOString(),
+          });
+        }
 
-        const limit = 30;
+        const limit = 20;
         const docsDesc = await RoomMessage.find({ roomId }).sort({ createdAt: -1, _id: -1 }).limit(limit + 1).lean();
         const hasMore = docsDesc.length > limit;
         const pageAsc = (hasMore ? docsDesc.slice(0, limit) : docsDesc).reverse();
@@ -493,9 +532,58 @@ function registerRoomsHub(io, app) {
       socket.leave(`hub_room:${cleanRoomId}`);
       const map = roomLiveUsers.get(cleanRoomId);
       if (map && map.has(socket.id)) {
+        const removedUser = map.get(socket.id);
         map.delete(socket.id);
         if (map.size === 0) roomLiveUsers.delete(cleanRoomId);
         emitRoomLiveUsers(io, cleanRoomId);
+        const stillInRoom = getLiveUsersList(cleanRoomId).some(
+          (u) => String(u.userId) === String(removedUser?.userId)
+        );
+        if (!stillInRoom && removedUser?.username) {
+          io.to(`hub_room:${cleanRoomId}`).emit('room_system_event', {
+            roomId: cleanRoomId,
+            type: 'leave',
+            username: removedUser.username,
+            text: `@${removedUser.username} left the room`,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
+    });
+
+    socket.on('get_roomshub_total_live', () => {
+      socket.emit('roomshub_total_live', { totalLive: getTotalRoomHubLiveCount() });
+    });
+
+    socket.on('room_dm_send', ({ roomId, toUserId, fromUserId, fromUsername, fromAvatar, text } = {}) => {
+      const cleanRoomId = String(roomId || '').trim();
+      const targetId = String(toUserId || '').trim();
+      const senderId = String(fromUserId || '').trim();
+      const cleanText = String(text || '').trim();
+      if (!targetId || !senderId || !cleanText) return;
+
+      const dmPayload = {
+        id: `dm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        roomId: cleanRoomId,
+        fromUserId: senderId,
+        fromUsername: String(fromUsername || 'Member').replace(/^@/, '').trim(),
+        fromAvatar: String(fromAvatar || ''),
+        toUserId: targetId,
+        text: cleanText,
+        createdAt: new Date().toISOString(),
+      };
+
+      const targetSockets = new Set();
+      for (const map of roomLiveUsers.values()) {
+        for (const [sid, u] of map.entries()) {
+          if (String(u.userId) === targetId || String(u.userId) === senderId) {
+            targetSockets.add(sid);
+          }
+        }
+      }
+      targetSockets.add(socket.id);
+      for (const sid of targetSockets) {
+        io.to(sid).emit('room_dm_received', dmPayload);
       }
     });
 
