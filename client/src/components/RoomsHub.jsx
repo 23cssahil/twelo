@@ -761,10 +761,15 @@ const activeTypingLabel = useMemo(() => {
     socket.on('room_dms_history', handleRoomDmsHistory);
     socket.on('room_dm_received', handleRoomDmReceived);
 
-    if (socket.connected) {
+    const onConnectGetRooms = () => {
       socket.emit('get_live_rooms', { userId });
       socket.emit('get_roomshub_total_live');
       if (userId) socket.emit('get_room_dms', { userId });
+    };
+    socket.on('connect', onConnectGetRooms);
+
+    if (socket.connected) {
+      onConnectGetRooms();
     }
 
     return () => {
@@ -781,6 +786,7 @@ const activeTypingLabel = useMemo(() => {
       socket.off('room_system_event', handleRoomSystemEvent);
       socket.off('room_dms_history', handleRoomDmsHistory);
       socket.off('room_dm_received', handleRoomDmReceived);
+      socket.off('connect', onConnectGetRooms);
       Object.values(roomTypingTimersRef.current).forEach((t) => clearTimeout(t));
       roomTypingTimersRef.current = {};
     };
@@ -2062,7 +2068,7 @@ const activeTypingLabel = useMemo(() => {
                       </button>
                     </div>
                   </div>
-                  <div style={{ overflowY: 'auto', padding: 8, display: 'grid', gap: 6, flex: 1, maxHeight: dmWindowMode === 'maximized' ? 'none' : 280 }}>
+                  <div style={{ overflowY: 'auto', padding: 8, display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'stretch', gap: 6, flex: 1, maxHeight: dmWindowMode === 'maximized' ? 'none' : 280 }}>
                     {Object.values(dmByUserId).length === 0 ? (
                       <div style={{ fontSize: '0.76rem', color: '#64748b', textAlign: 'center', padding: 16 }}>
                         Koi personal message nahi hai. ☰ → Users in Room se kisi ko bhi message karo.

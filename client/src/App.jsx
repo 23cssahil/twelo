@@ -37,6 +37,16 @@ export default function App() {
   const GOOGLE_CLIENT_ID = '440916901093-30lfk61qkml9b9bd6jb00bcot13csvsv.apps.googleusercontent.com';
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      const r = p.get('room');
+      const c = p.get('code') || '';
+      if (r || c) {
+        try {
+          sessionStorage.setItem('twelo_pending_room_invite', JSON.stringify({ room: r || '', code: c }));
+        } catch {}
+      }
+    }
     // Handle Native Android Back Button
     const backButtonListener = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
       if (canGoBack) {
